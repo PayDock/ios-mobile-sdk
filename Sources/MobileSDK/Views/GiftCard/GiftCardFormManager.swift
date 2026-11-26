@@ -25,7 +25,7 @@ class GiftCardFormManager: ObservableObject {
     var numberOfValidationFailures: Int = 0
     var firstFieldWithError: GiftCardFocusable?
 
-    private static let giftCardNumberMinDigits = 14
+    private static let giftCardNumberMinDigits = 13
     private static let giftCardNumberMaxDigits = 25
     private static let pinDigitCount = 4
 

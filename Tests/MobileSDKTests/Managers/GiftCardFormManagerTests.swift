@@ -78,7 +78,7 @@ class GiftCardFormManagerTests: XCTestCase {
     // MARK: - Card Number Validation Tests
 
     func testCardNumberValidation_ValidCardNumber_MinLength() {
-        let validCardNumber = "12345678901234" // 14 digits
+        let validCardNumber = "1234567890123" // 13 digits
         sut.cardNumberText = validCardNumber
 
         XCTAssertTrue(sut.cardNumberValid ?? false)
@@ -303,11 +303,11 @@ class GiftCardFormManagerTests: XCTestCase {
     func testDeletingCardNumberWhileFocused_DisablesForm() {
         sut.setEditingTextField(focusedField: .cardNumber)
 
-        sut.cardNumberText = "12345678901234"
+        sut.cardNumberText = "1234567890123"
         sut.pinText = "1234"
         XCTAssertTrue(sut.isFormValid(), "Form should be valid with complete card number and PIN")
 
-        sut.cardNumberText = "1234567890123"
+        sut.cardNumberText = "123456789012"
         XCTAssertNil(sut.cardNumberValid, "Deleting below valid range should clear cardNumberValid")
         XCTAssertFalse(sut.isFormValid(), "Action button should be disabled when card number becomes invalid")
     }
