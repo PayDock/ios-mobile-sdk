@@ -13,18 +13,14 @@ public protocol ChargesService {
     // MARK: - ExampleApp Methods (apiAccessToken)
 
     func initialiseWalletCharge(initializeWalletChargeReq: InitialiseWalletChargeReq, apiAccessToken: String) async throws -> String
-    func initialiseColesPayWalletCharge(
-        initializeWalletChargeReq: InitialiseWalletChargeReq, apiAccessToken: String) async throws -> InitialiseWalletData
     func captureCharge(request: CaptureChargeReq, apiAccessToken: String) async throws -> CaptureChargeResource
     func captureChargeForStandaloneFlow(
         request: CaptureChargeStandaloneReq, apiAccessToken: String
     ) async throws -> CaptureChargeResource
-    func captureChargeColesPay(chargeId: String, apiAccessToken: String) async throws -> CaptureChargeResource
 
     // MARK: - MobileSDK Wallet Methods (widgetAccessToken)
 
     func captureWalletCharge(widgetAccessToken: String, paymentMethodId: String?, refToken: String?) async throws -> WalletCaptureChargeData
-    func getColesPayCallback(widgetAccessToken: String) async throws -> String
     func getPayPalCallback(widgetAccessToken: String, requestShipping: Bool) async throws -> String
     func getAfterpayCallback(widgetAccessToken: String) async throws -> String
     func declineWalletTransaction(widgetAccessToken: String, chargeId: String) async throws -> String
@@ -47,19 +43,6 @@ public struct ChargesServiceImpl: HTTPClient, ChargesService {
         return response.resource.data.token
     }
 
-    public func initialiseColesPayWalletCharge(
-        initializeWalletChargeReq: InitialiseWalletChargeReq, apiAccessToken: String
-    ) async throws -> InitialiseWalletData {
-        let endpoint = ChargesEndpoints.initialiseColesPayWalletCharge(
-            initialiseWalletChargeReq: initializeWalletChargeReq, apiAccessToken: apiAccessToken
-        )
-        let response = try await sendRequest(
-            endpoint: endpoint,
-            responseModel: InitialiseWalletChargeRes.self,
-            timeout: 60)
-        return response.resource.data
-    }
-
     public func captureCharge(request: CaptureChargeReq, apiAccessToken: String) async throws -> CaptureChargeResource {
         let endpoint = ChargesEndpoints.captureCharge(request: request, apiAccessToken: apiAccessToken)
         let response = try await sendRequest(
@@ -73,15 +56,6 @@ public struct ChargesServiceImpl: HTTPClient, ChargesService {
         request: CaptureChargeStandaloneReq, apiAccessToken: String
     ) async throws -> CaptureChargeResource {
         let endpoint = ChargesEndpoints.captureChargeForStandalone(request: request, apiAccessToken: apiAccessToken)
-        let response = try await sendRequest(
-            endpoint: endpoint,
-            responseModel: CaptureChargeRes.self,
-            timeout: 60)
-        return response.resource
-    }
-
-    public func captureChargeColesPay(chargeId: String, apiAccessToken: String) async throws -> CaptureChargeResource {
-        let endpoint = ChargesEndpoints.captureChargeColesPay(chargeId: chargeId, apiAccessToken: apiAccessToken)
         let response = try await sendRequest(
             endpoint: endpoint,
             responseModel: CaptureChargeRes.self,
@@ -107,20 +81,6 @@ public struct ChargesServiceImpl: HTTPClient, ChargesService {
             timeout: 60)
 
         return response.resource.data
-    }
-
-    public func getColesPayCallback(widgetAccessToken: String) async throws -> String {
-        let walletCallbackReq = WalletCallbackReq(requestType: "CREATE_SESSION")
-
-        let response = try await sendRequest(
-            endpoint: ChargesEndpoints.walletCallback(
-                walletCallbackReq: walletCallbackReq, widgetAccessToken: widgetAccessToken
-            ),
-            responseModel: ColesPayCallbackRes.self,
-            timeout: 60,
-            maxRetries: 1)
-
-        return response.resource.data.id
     }
 
     public func getPayPalCallback(widgetAccessToken: String, requestShipping: Bool) async throws -> String {

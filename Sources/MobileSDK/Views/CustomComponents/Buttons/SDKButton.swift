@@ -9,11 +9,9 @@ import SwiftUI
 struct SDKButton: View {
 
     private let title: String?
-    private let backgroundImage: Image?
     private let imageLocation: ImageLocation
     private let isLoading: Bool
     private let style: SDKButtonStyle
-    private let scaleToFit: Bool
     private let isLeftAligned: Bool
     private let shouldTemplate: Bool
     private let contentPadding: CGFloat
@@ -32,22 +30,18 @@ struct SDKButton: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(title: String?,
-         backgroundImage: Image? = nil,
          imageLocation: ImageLocation = .left,
          isLoading: Bool = false,
          style: SDKButtonStyle,
-         scaleToFit: Bool = false,
          isLeftAligned: Bool = false,
          shouldTemplate: Bool = false,
          contentPadding: CGFloat = 16.0,
          accessibilityHint: String? = nil,
          action: @escaping () -> Void) {
         self.title = title
-        self.backgroundImage = backgroundImage
         self.imageLocation = imageLocation
         self.isLoading = isLoading
         self.style = style
-        self.scaleToFit = scaleToFit
         self.isLeftAligned = isLeftAligned
         self.shouldTemplate = shouldTemplate
         self.contentPadding = contentPadding
@@ -58,27 +52,7 @@ struct SDKButton: View {
     var body: some View {
         HStack {
             Button(action: self.action) {
-                if scaleToFit {
-                    ZStack {
-                        (style.image ?? backgroundImage)?
-                            .resizable()
-                            .renderingMode(shouldTemplate ? .template : .original)
-                            .scaledToFit()
-                            .foregroundColor(style.imageColor)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .opacity(style.isDisabled ? 0.3 : 1.0)
-
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: style.loaderColor))
-                            .opacity(isLoading ? 1.0 : 0.0)
-                            .onAppear {
-                                announcementManager.start()
-                            }
-                            .onDisappear {
-                                announcementManager.stop()
-                            }
-                    }
-                } else if style.image == nil {
+                if style.image == nil {
                     getTitle()
                         .padding(contentPadding) // Adds padding between outer button edges and the title inside it
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -165,7 +139,7 @@ struct SDKButton: View {
                         .renderingMode(shouldTemplate ? .template : .original)
                         .scaledToFit()
                         .foregroundColor(style.imageColor)
-                        .frame(height: scaleToFit ? .infinity : iconHeight)
+                        .frame(height: iconHeight)
                         .font(.system(size: 32, weight: .light))
                         .opacity(style.isDisabled ? 0.3 : 1.0)
                 } else {

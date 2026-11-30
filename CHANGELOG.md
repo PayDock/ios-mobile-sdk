@@ -5,6 +5,17 @@
 ### Fixed
 - `GiftCardWidget` accepts gift card numbers of 13 to 25 digits. Before, 13-digit numbers were rejected.
 
+### Removed
+- **Breaking:** the Coles Pay widget and its public types: `ColesPayWidget`, `ColesPayConfig`,
+  `ColesPayWidgetAppearance` and `ColesPayError` (with its `COLES_PAY_*` error codes). Code that uses them must
+  be removed.
+- **Breaking:** `DataCharges` Coles Pay API: `ColesPayCallbackRes`, `ColesPayCallbackResource`, `CallbackData`,
+  `ColesPayChargeData`; the `ChargesService` methods `initialiseColesPayWalletCharge`, `captureChargeColesPay` and
+  `getColesPayCallback` (with their `ChargesServiceImpl` and `ChargesMockService` implementations and
+  `ChargesMockService.colesPayCallbackResult`); the `ChargesEndpoints` cases `.initialiseColesPayWalletCharge` and
+  `.captureChargeColesPay`.
+- Telemetry no longer has the `ColesPayWidget` widget name or the `COLES_PAY_MESSAGE_UNREADABLE` code.
+
 ## [4.10.0] - 2026-11-24
 
 ### Added

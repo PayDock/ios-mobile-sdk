@@ -17,7 +17,7 @@ final class SdkErrorFactsTests: XCTestCase {
     private static let errorRes = ErrorRes(status: 400, error: .init(message: "Declined", code: "declined", details: nil),
                                            resource: nil, errorSummary: nil)
 
-    /// One expected row per case of each of the twelve types: its cause's type, request-caused, outcome.
+    /// One expected row per case of each of the eleven types: its cause's type, request-caused, outcome.
     private struct Facts {
         let error: any TelemetryErrorFacts
         let causeType: String?
@@ -54,7 +54,7 @@ final class SdkErrorFactsTests: XCTestCase {
     func testUnknownErrorWithoutARequestError_IsNeitherRequestCausedNorCaused() {
         let errors: [any TelemetryErrorFacts] = [
             CardDetailsError.unknownError(nil), GiftCardError.unknownError(nil), AfterpayError.unknownError(nil),
-            ApplePayError.unknownError(nil), ColesPayError.unknownError(nil), PayPalError.unknownError(nil),
+            ApplePayError.unknownError(nil), PayPalError.unknownError(nil),
             PayPalVaultError.unknownError(nil), ZipError.unknownError(nil), PayPalDataCollectorError.unknownError(nil)
         ]
         for error in errors {
@@ -71,7 +71,6 @@ final class SdkErrorFactsTests: XCTestCase {
             SilentRow(.afterpayConfigurationFailed, "AFTERPAY_CONFIGURATION_FAILED", nil),
             SilentRow(.afterpayNoPresenter, "AFTERPAY_NO_PRESENTER", nil),
             SilentRow(.afterpayCancelWithoutChargeId, "AFTERPAY_CANCEL_WITHOUT_CHARGE_ID", nil),
-            SilentRow(.colesPayMessageUnreadable, "COLES_PAY_MESSAGE_UNREADABLE", nil),
             SilentRow(.clickToPayMessageUnreadable, "CLICK_TO_PAY_MESSAGE_UNREADABLE", nil),
             SilentRow(.clickToPayTokenMissing, "CLICK_TO_PAY_TOKEN_MISSING", nil),
             SilentRow(.clickToPayCheckoutError, "CLICK_TO_PAY_CHECKOUT_ERROR", nil),
@@ -242,13 +241,7 @@ final class SdkErrorFactsTests: XCTestCase {
         Facts(ApplePayError.userCanceledPayment, outcome: true),
         Facts(ApplePayError.unableToPresentPaymentSheet),
         Facts(ApplePayError.payloadEncodingFailed),
-        Facts(ApplePayError.unknownError(requestError), cause: requestType, request: true),
-        Facts(ColesPayError.errorFetchingColesPayOrder(error: errorRes), request: true),
-        Facts(ColesPayError.colesPayUrlError),
-        Facts(ColesPayError.webViewFailed(error: nsError), cause: nsErrorType),
-        Facts(ColesPayError.transactionCanceled, outcome: true),
-        Facts(ColesPayError.initialisingWalletToken(reason: "r"), outcome: true),
-        Facts(ColesPayError.unknownError(requestError), cause: requestType, request: true)
+        Facts(ApplePayError.unknownError(requestError), cause: requestType, request: true)
     ]
 
     private static let payPalRows: [Facts] = [

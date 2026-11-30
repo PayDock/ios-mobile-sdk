@@ -154,14 +154,6 @@ class NSErrorWebViewMessageTests: XCTestCase {
         )
     }
 
-    func testFallbackUsedForColesPay() {
-        let error = NSError(domain: "Other", code: 0, userInfo: [NSLocalizedDescriptionKey: "Detail"])
-        XCTAssertEqual(
-            error.webViewFailureMessage(fallback: "Coles Pay WebView widget has failed"),
-            "Coles Pay WebView widget has failed: Detail"
-        )
-    }
-
     func testFallbackUsedFor3DS() {
         let error = NSError(domain: "Other", code: 0, userInfo: [NSLocalizedDescriptionKey: "Detail"])
         XCTAssertEqual(

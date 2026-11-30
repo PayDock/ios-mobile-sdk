@@ -15,7 +15,6 @@ enum ConfigWidgetsEnum {
     case paypal
     case paypalVault
     case afterPay
-    case colesPay
     case clickToPay
     case applePay
     case zip
@@ -29,7 +28,6 @@ enum ConfigWidgetsEnum {
         case .paypal: return "PayPal"
         case .paypalVault: return "PayPal Vault"
         case .afterPay: return "Afterpay"
-        case .colesPay: return "Coles Pay"
         case .clickToPay: return "Click to Pay"
         case .applePay: return "Apple Pay"
         case .zip: return "Zip"
@@ -45,7 +43,6 @@ enum ConfigWidgetsEnum {
         case .paypal: Image("paypal-style")
         case .paypalVault: Image("paypal-style")
         case .afterPay: Image("afterpay-style")
-        case .colesPay: Image("coles-pay-style")
         case .clickToPay: Image("click-to-pay-style")
         case .applePay: Image("apple-pay-style")
         case .zip: Image("zip")

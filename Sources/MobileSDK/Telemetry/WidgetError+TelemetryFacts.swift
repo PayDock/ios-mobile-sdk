@@ -133,32 +133,6 @@ extension ClickToPayError: TelemetryErrorFacts {
     }
 }
 
-extension ColesPayError: TelemetryErrorFacts {
-    var telemetryCause: (any Error)? {
-        switch self {
-        case .errorFetchingColesPayOrder, .colesPayUrlError, .transactionCanceled, .initialisingWalletToken: return nil
-        case let .webViewFailed(nsError): return nsError
-        case let .unknownError(requestError): return requestError
-        }
-    }
-
-    var isRequestCaused: Bool {
-        switch self {
-        case .errorFetchingColesPayOrder: return true
-        case .colesPayUrlError, .webViewFailed, .transactionCanceled, .initialisingWalletToken: return false
-        case let .unknownError(requestError): return requestError != nil
-        }
-    }
-
-    var isOutcome: Bool {
-        switch self {
-        case .transactionCanceled, .initialisingWalletToken: return true
-        case .errorFetchingColesPayOrder, .colesPayUrlError, .webViewFailed, .unknownError:
-            return false
-        }
-    }
-}
-
 extension MPGS3dsError: TelemetryErrorFacts {
     var telemetryCause: (any Error)? {
         switch self {

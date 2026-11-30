@@ -21,7 +21,6 @@ struct StyleWidgetListView: View {
             StyleWidgetItem(widget: .giftCard),
             StyleWidgetItem(widget: .mpgs3ds),
             StyleWidgetItem(widget: .standalone3ds),
-            StyleWidgetItem(widget: .colesPay),
             StyleWidgetItem(widget: .afterPay),
             StyleWidgetItem(widget: .clickToPay),
             StyleWidgetItem(widget: .paypalVault),

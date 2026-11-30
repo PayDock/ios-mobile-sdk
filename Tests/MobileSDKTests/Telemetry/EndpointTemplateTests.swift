@@ -48,9 +48,7 @@ final class EndpointTemplateTests: XCTestCase {
 
     /// The SDK's `ChargesEndpoints` cases are exactly the three wallet ones; the rest belong to the example app.
     func testChargesEndpoints_TheAppOnlyCasesAreListedAndExcluded() {
-        XCTAssertEqual(Self.appOnlyChargesCases, ["initialiseWalletCharge", "initialiseColesPayWalletCharge",
-                                                  "captureCharge", "captureChargeForStandalone",
-                                                  "captureChargeColesPay"])
+        XCTAssertEqual(Self.appOnlyChargesCases, ["initialiseWalletCharge", "captureCharge", "captureChargeForStandalone"])
         let sdkCharges = Self.sdkCases.compactMap { $0.endpoint as? ChargesEndpoints }
         XCTAssertEqual(sdkCharges.count, 4)
         XCTAssertTrue(sdkCharges.allSatisfy(Self.isSdkCase))
@@ -59,8 +57,7 @@ final class EndpointTemplateTests: XCTestCase {
     /// The app-only paths built here match none of the eight templates.
     func testTheAppOnlyChargesEndpoints_MatchNoTemplate() {
         let appOnly: [ChargesEndpoints] = [
-            .captureCharge(request: CaptureChargeReq(amount: "1.00", currency: "AUD"), apiAccessToken: Self.token),
-            .captureChargeColesPay(chargeId: Self.chargeId, apiAccessToken: Self.token)
+            .captureCharge(request: CaptureChargeReq(amount: "1.00", currency: "AUD"), apiAccessToken: Self.token)
         ]
 
         for endpoint in appOnly {
@@ -126,8 +123,7 @@ final class EndpointTemplateTests: XCTestCase {
     }
 
     /// The example app's `ChargesEndpoints` cases (`apiAccessToken`), which the SDK never calls.
-    private static let appOnlyChargesCases = ["initialiseWalletCharge", "initialiseColesPayWalletCharge", "captureCharge",
-                                              "captureChargeForStandalone", "captureChargeColesPay"]
+    private static let appOnlyChargesCases = ["initialiseWalletCharge", "captureCharge", "captureChargeForStandalone"]
 
     /// Every case of `PaymentSourcesEndpoints` and `GatewayEndpoints` is built above: each name below is an exhaustive
     /// switch's, so a new case fails to compile until it is added.
@@ -165,8 +161,7 @@ final class EndpointTemplateTests: XCTestCase {
         switch endpoint {
         case .walletCapture, .walletCallback, .declineWalletTransaction:
             return true
-        case .initialiseWalletCharge, .initialiseColesPayWalletCharge, .captureCharge, .captureChargeForStandalone,
-             .captureChargeColesPay:
+        case .initialiseWalletCharge, .captureCharge, .captureChargeForStandalone:
             return false
         }
     }

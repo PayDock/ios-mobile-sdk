@@ -2374,7 +2374,6 @@ def inject_env_vars_to_xcconfig(options)
         "SERVICE_ID_AFTERPAY",
         "SERVICE_ID_APPLE_PAY",
         "SERVICE_ID_CLICK_TO_PAY",
-        "SERVICE_ID_COLES_PAY",
         "SERVICE_ID_GPAYMENTS",
         "SERVICE_ID_PAYPAL",
         "SERVICE_ID_ZIP"
@@ -2382,8 +2381,7 @@ def inject_env_vars_to_xcconfig(options)
     
     # Generic variables that don't use environment suffixes
     generic_variables = [
-        "MERCHANT_ID_APPLE_PAY",
-        "WALLET_ID_COLES_PAY"
+        "MERCHANT_ID_APPLE_PAY"
     ]
     
     updated = false

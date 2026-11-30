@@ -88,12 +88,4 @@ class ErrorResApiFailureMessageTests: XCTestCase {
             "Unable to fetch Zip widget URL"
         )
     }
-
-    func testFallbackUsedForColesPay() {
-        let errorRes = ErrorRes(status: 500, error: nil, resource: nil, errorSummary: nil)
-        XCTAssertEqual(
-            errorRes.apiFailureMessage(fallback: "Unable to fetch Coles Pay widget order ID"),
-            "Unable to fetch Coles Pay widget order ID"
-        )
-    }
 }

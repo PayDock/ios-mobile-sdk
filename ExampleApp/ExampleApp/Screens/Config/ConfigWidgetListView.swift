@@ -18,7 +18,6 @@ struct ConfigWidgetListView: View {
             ConfigWidgetItem(widget: .paypal),
             ConfigWidgetItem(widget: .paypalVault),
             ConfigWidgetItem(widget: .afterPay),
-            ConfigWidgetItem(widget: .colesPay),
             ConfigWidgetItem(widget: .clickToPay),
             ConfigWidgetItem(widget: .applePay),
             ConfigWidgetItem(widget: .zip)

@@ -107,25 +107,10 @@ do {
 }
 ```
 
-### Capturing a Coles Pay Charge
-
-```swift
-do {
-    let response = try await chargesService.captureChargeColesPay(
-        chargeId: "charge-id-123",
-        apiAccessToken: "your-api-token"
-    )
-    print("Charge captured: \(response.data.id)")
-} catch {
-    print("Error: \(error)")
-}
-```
-
 ## API Endpoints
 
 - `POST /v1/charges/wallet` - Initialize wallet charge
 - `POST /v1/charges` - Create/capture charge
-- `POST /v1/charges/{id}/capture` - Capture a pre-authorized charge
 
 ## Requirements
 

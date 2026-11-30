@@ -13,8 +13,6 @@ extension Button {
     @ViewBuilder
     func myStyle(_ style: SDKButtonStyle) -> some View {
         switch style {
-        case .image(let style):
-            self.buttonStyle(style)
         case .custom(let style):
             self.buttonStyle(style)
         }

@@ -14,7 +14,6 @@ enum WidgetsEnum {
     case giftCard
     case paypal
     case paypalVault
-    case colesPay
     case afterPay
     case clickToPay
     case applePay
@@ -30,7 +29,6 @@ enum WidgetsEnum {
         case .giftCard: return "Gift Card"
         case .paypal: return "PayPal"
         case .paypalVault: return "PayPal Vault"
-        case .colesPay: return "Coles Pay"
         case .afterPay: return "Afterpay"
         case .clickToPay: return "Click to Pay"
         case .applePay: return "Apple Pay"
@@ -48,7 +46,6 @@ enum WidgetsEnum {
         case .giftCard: Image("gift-card-style")
         case .paypal: Image("paypal-style")
         case .paypalVault: Image("paypal-style")
-        case .colesPay: Image("coles-pay-style")
         case .afterPay: Image("afterpay-style")
         case .clickToPay: Image("click-to-pay-style")
         case .applePay: Image("apple-pay-style")

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-The Paydock **iOS MobileSDK** — a Swift Package Manager package (product `MobileSDK`, library) that gives host apps pre-built SwiftUI payment widgets: card tokenisation, Apple Pay, PayPal (+ PayPal Vault), Afterpay, Coles Pay, Zip, Click to Pay, gift cards, address capture, and 3DS challenges (MPGS and standalone/GPayments). Distributed as a Swift package (`github.com/PayDock/ios-mobile-sdk`); latest released version is **4.5.0** (`CHANGELOG.md`), with unreleased work on this branch (`[Unreleased]`) adding stable machine-readable error codes and bumping `ios-core-networking` to `1.3.0`. Minimum deployment target is **iOS 16.2+** (the manifest declares `.iOS(.v16)` / `.macOS(.v12)`).
+The Paydock **iOS MobileSDK** — a Swift Package Manager package (product `MobileSDK`, library) that gives host apps pre-built SwiftUI payment widgets: card tokenisation, Apple Pay, PayPal (+ PayPal Vault), Afterpay, Zip, Click to Pay, gift cards, address capture, and 3DS challenges (MPGS and standalone/GPayments). Distributed as a Swift package (`github.com/PayDock/ios-mobile-sdk`); latest released version is **4.5.0** (`CHANGELOG.md`), with unreleased work on this branch (`[Unreleased]`) adding stable machine-readable error codes and bumping `ios-core-networking` to `1.3.0`. Minimum deployment target is **iOS 16.2+** (the manifest declares `.iOS(.v16)` / `.macOS(.v12)`).
 
 ## Toolchain & setup
 
@@ -32,7 +32,7 @@ make validate-branch                          # check the current branch name
 
 ### Running the ExampleApp (sample app)
 
-1. Fill the environment config in `ExampleApp/ExampleApp/Configs/` — `Staging.xcconfig`, `Sandbox.xcconfig`, `Production.xcconfig`. Only the environment(s) you actually run need values; missing keys cause build-time errors. Keys include `ACCESS_TOKEN_API`, `ACCESS_TOKEN_WIDGET`, and per-gateway service IDs (`SERVICE_ID_APPLE_PAY`, `SERVICE_ID_PAYPAL`, `SERVICE_ID_AFTERPAY`, `SERVICE_ID_COLES_PAY` + `WALLET_ID_COLES_PAY`, `SERVICE_ID_CLICK_TO_PAY`, `SERVICE_ID_ZIP`, `SERVICE_ID_MPGS`/`SERVICE_ID_MPGS_TEST`, `SERVICE_ID_GPAYMENTS`, `MERCHANT_ID_APPLE_PAY`). Full list is in `README.md`.
+1. Fill the environment config in `ExampleApp/ExampleApp/Configs/` — `Staging.xcconfig`, `Sandbox.xcconfig`, `Production.xcconfig`. Only the environment(s) you actually run need values; missing keys cause build-time errors. Keys include `ACCESS_TOKEN_API`, `ACCESS_TOKEN_WIDGET`, and per-gateway service IDs (`SERVICE_ID_APPLE_PAY`, `SERVICE_ID_PAYPAL`, `SERVICE_ID_AFTERPAY`, `SERVICE_ID_CLICK_TO_PAY`, `SERVICE_ID_ZIP`, `SERVICE_ID_MPGS`/`SERVICE_ID_MPGS_TEST`, `SERVICE_ID_GPAYMENTS`, `MERCHANT_ID_APPLE_PAY`). Full list is in `README.md`.
 2. Open `ExampleApp/ExampleApp.xcodeproj` in Xcode.
 3. Pick a scheme. The shared schemes are **`ExampleApp Staging`**, **`ExampleApp Sandbox`**, and **`ExampleApp`** (the plain scheme builds the `Debug (Production)` / `Release (Production)` configuration — this is the "Production" variant the README refers to). Then Run.
 
@@ -41,7 +41,7 @@ make validate-branch                          # check the current branch name
 The package is a **multi-target SPM layout**: one core UI target plus several per-domain "data" targets and shared support targets, all in one repo (each domain lives in a top-level directory, e.g. `DataCharges/Sources/DataCharges`).
 
 **Core target — `MobileSDK`** (path `Sources/`): the public SwiftUI surface. `MobileSDK.swift` is a `shared` singleton; `configureMobileSDK(config:)` stores a `MobileSDKConfig`, points `NetworkingLib.shared.host` at the environment base URL (`SDKEnvironment` → `Constants.baseURL`: `api.paydock.com` / `api-sandbox.paydock.com` / `apista.paydock.com`), and kicks off BIN-data refresh. Structure:
-- `Views/` — one folder per feature (`CardDetails`, `ApplePay`, `PayPal`, `PayPalVault`, `AfterPay`, `ColesPay`, `Zip`, `Mastercard` (Click to Pay), `GiftCard`, `Address`, `3DS`, `CustomComponents`). Each feature pairs a SwiftUI widget with a view model (e.g. `AfterPay/AfterpayVM.swift`).
+- `Views/` — one folder per feature (`CardDetails`, `ApplePay`, `PayPal`, `PayPalVault`, `AfterPay`, `Zip`, `Mastercard` (Click to Pay), `GiftCard`, `Address`, `3DS`, `CustomComponents`). Each feature pairs a SwiftUI widget with a view model (e.g. `AfterPay/AfterpayVM.swift`).
 - `Configuration/` (`MobileSDKConfig`, `Appearance/`), `Models/`, `Utils/`, `Helpers/` (fonts, formatters, validators), `Extensions/`, `Resources/` (bundled PayPal Vault JSON), `MobileSDK.docc`.
 
 **Data\* targets** — `DataCharges`, `DataGateways`, `DataPaymentSources`, `DataVault`, `DataCustomer`, `DataMPGS3ds`, `DataStandalone3ds`. Each is a separate SPM target depending only on **`CommonModels`** and **`NetworkingLib`** (see below). Internally each follows the same shape (see `DataCharges/Sources/DataCharges`):

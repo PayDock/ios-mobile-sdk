@@ -29,8 +29,6 @@ class ConfigVM: ObservableObject {
             return [.widgetAccessToken, .gatewayId]
         case .afterPay:
             return [.checkoutOptions]
-        case .colesPay:
-            return [.clientId]
         case .clickToPay:
             return [.widgetAccessToken, .clickToPayMetaConfig, .serviceId]
         case .applePay:

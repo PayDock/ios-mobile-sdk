@@ -61,7 +61,6 @@ class StyleThemeManager {
         case .giftCard: newAppearance = GiftCardWidgetAppearance()
         case .paypal: newAppearance = PayPalWidgetAppearance()
         case .paypalVault: newAppearance = PayPalVaultAppearance()
-        case .colesPay: newAppearance = ColesPayWidgetAppearance()
         case .afterPay: newAppearance = AfterpayWidgetAppearance()
         case .clickToPay: newAppearance = ClickToPayWidgetAppearance()
         case .applePay: newAppearance = ApplePayWidgetAppearance()

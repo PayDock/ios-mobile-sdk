@@ -19,7 +19,7 @@ extension NSError {
 
     /// Maps WebView NSError (e.g. from WKNavigationDelegate) to a specific user-facing description.
     /// Handles NSURLErrorDomain codes so timeout, connection lost, and offline show clear messages.
-    /// Use for Zip, Coles Pay, ClickToPay, 3DS and other WebView-based widgets.
+    /// Use for Zip, ClickToPay, 3DS and other WebView-based widgets.
     ///
     /// - Parameter fallback: Message when error is not a known URL error (e.g. "Zip WebView widget has failed").
     /// - Returns: Specific message for known codes, or "\(fallback): \(localizedDescription)" when detail exists.

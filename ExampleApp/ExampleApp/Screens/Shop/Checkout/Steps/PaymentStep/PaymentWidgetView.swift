@@ -26,8 +26,6 @@ struct PaymentWidgetView: View {
             AfterpayPaymentWidget(viewModel: viewModel, currentStep: $currentStep)
         case .mastercard:
             MastercardPaymentWidget(viewModel: viewModel, currentStep: $currentStep)
-        case .colesPay:
-            ColesPayPaymentWidget(viewModel: viewModel, currentStep: $currentStep)
         case .zip:
             ZipPaymentWidget(viewModel: viewModel, currentStep: $currentStep)
         }

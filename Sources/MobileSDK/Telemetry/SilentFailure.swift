@@ -10,7 +10,6 @@ enum SilentFailure: Error, TelemetryErrorFacts {
     case afterpayConfigurationFailed               // AFTERPAY_CONFIGURATION_FAILED
     case afterpayNoPresenter                       // AFTERPAY_NO_PRESENTER
     case afterpayCancelWithoutChargeId             // AFTERPAY_CANCEL_WITHOUT_CHARGE_ID
-    case colesPayMessageUnreadable                 // COLES_PAY_MESSAGE_UNREADABLE
     case clickToPayMessageUnreadable               // CLICK_TO_PAY_MESSAGE_UNREADABLE
     case clickToPayTokenMissing                    // CLICK_TO_PAY_TOKEN_MISSING
     case clickToPayCheckoutError                   // CLICK_TO_PAY_CHECKOUT_ERROR
@@ -25,7 +24,6 @@ enum SilentFailure: Error, TelemetryErrorFacts {
         case .afterpayConfigurationFailed: return "AFTERPAY_CONFIGURATION_FAILED"
         case .afterpayNoPresenter: return "AFTERPAY_NO_PRESENTER"
         case .afterpayCancelWithoutChargeId: return "AFTERPAY_CANCEL_WITHOUT_CHARGE_ID"
-        case .colesPayMessageUnreadable: return "COLES_PAY_MESSAGE_UNREADABLE"
         case .clickToPayMessageUnreadable: return "CLICK_TO_PAY_MESSAGE_UNREADABLE"
         case .clickToPayTokenMissing: return "CLICK_TO_PAY_TOKEN_MISSING"
         case .clickToPayCheckoutError: return "CLICK_TO_PAY_CHECKOUT_ERROR"
@@ -39,7 +37,7 @@ enum SilentFailure: Error, TelemetryErrorFacts {
     var telemetryCause: (any Error)? {
         switch self {
         case .cardExpiryUnreadable, .afterpayConfigurationFailed, .afterpayNoPresenter, .afterpayCancelWithoutChargeId,
-             .colesPayMessageUnreadable, .clickToPayMessageUnreadable, .clickToPayTokenMissing, .clickToPayCheckoutError:
+             .clickToPayMessageUnreadable, .clickToPayTokenMissing, .clickToPayCheckoutError:
             return nil
         case let .clickToPayMetaEncodingFailed(error), let .addressSearchFailed(error),
              let .addressReverseGeocodeFailed(error), let .addressCompleterFailed(error):

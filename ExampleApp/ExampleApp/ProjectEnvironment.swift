@@ -19,10 +19,8 @@ struct ProjectEnvironment {
         static let mpgsGatewayId = "SERVICE_ID_MPGS"
         static let mpgsTestGatewayId = "SERVICE_ID_MPGS_TEST"
         static let gpaymentsServiceId = "SERVICE_ID_GPAYMENTS"
-        static let colesPayGatewayId = "SERVICE_ID_COLES_PAY"
         static let afterpayGatewayId = "SERVICE_ID_AFTERPAY"
         static let clickToPayServiceId = "SERVICE_ID_CLICK_TO_PAY"
-        static let colesPayClientId = "WALLET_ID_COLES_PAY"
         static let applePayMerchantId = "MERCHANT_ID_APPLE_PAY"
         static let zipGatewayId = "SERVICE_ID_ZIP"
     }
@@ -118,14 +116,6 @@ struct ProjectEnvironment {
         return gatewayId
     }
 
-    func getColesPayGatewayId() -> String? {
-        guard let gatewayId = Self.infoDictionary[Keys.colesPayGatewayId] as? String else {
-            print("Coles Pay gateway ID not found in .plist!")
-            return nil
-        }
-        return gatewayId
-    }
-
     func getAfterpayGatewayId() -> String? {
         guard let gatewayId = Self.infoDictionary[Keys.afterpayGatewayId] as? String else {
             print("Afterpay gateway ID not found in .plist!")
@@ -140,14 +130,6 @@ struct ProjectEnvironment {
             return nil
         }
         return serviceId
-    }
-
-    func getColesPayClientId() -> String? {
-        guard let clientId = Self.infoDictionary[Keys.colesPayClientId] as? String else {
-            print("Coles Pay client ID not found in .plist!")
-            return nil
-        }
-        return clientId
     }
 
     func getZipGatewayId() -> String? {

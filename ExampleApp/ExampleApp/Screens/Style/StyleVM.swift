@@ -36,7 +36,6 @@ class StyleVM: ObservableObject {
         case .applePay: return [.applePay]
         case .paypal: return [.payPal]
         case .paypalVault: return [.actionButton]
-        case .colesPay: return [.buttonLoader]
         case .afterPay: return [.afterpay, .loader]
         case .clickToPay: return [.loader]
         case .mpgs3ds: return [.loader]

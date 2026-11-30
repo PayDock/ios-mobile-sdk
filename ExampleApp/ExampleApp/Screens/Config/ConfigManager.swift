@@ -28,7 +28,6 @@ class ConfigManager: ObservableObject {
         setupPayPalConfigurations()
         setupAfterpayConfiguration()
         setupApplePayConfiguration()
-        setupColesPayConfiguration()
         setupClickToPayConfiguration()
         setupZipConfiguration()
     }
@@ -104,12 +103,6 @@ class ConfigManager: ObservableObject {
                 shippingOptionRequired: false,
                 enableSingleShippingOptionUpdate: false
             )
-        )
-    }
-
-    private func setupColesPayConfiguration() {
-        configurations[.colesPay] = ColesPayConfig(
-            clientId: ProjectEnvironment.shared.getColesPayClientId() ?? ""
         )
     }
 
@@ -303,12 +296,6 @@ class ConfigManager: ObservableObject {
             pkPaymentRequest: pkPaymentRequest,
             showSetUpButtonWhenNoCardsEnrolled: params.showSetupButtonIfRequired,
             performAvailabilityChecks: params.performAvailabilityChecks
-        )
-    }
-
-    func getColesPayConfig() -> ColesPayConfig {
-        return getConfiguration(for: .colesPay, as: ColesPayConfig.self) ?? ColesPayConfig(
-            clientId: ProjectEnvironment.shared.getColesPayClientId() ?? ""
         )
     }
 

@@ -18,7 +18,6 @@ enum ConfigKeys {
     case fundingSource
     case environment
     case enableTestMode
-    case clientId
     case serviceId
     case totalAmount
     case currency

@@ -12,10 +12,6 @@
 	<string>$(SERVICE_ID_APPLE_PAY)</string>
 	<key>CONFIGURATION</key>
 	<string>$(CONFIGURATION)</string>
-	<key>WALLET_ID_COLES_PAY</key>
-	<string>$(WALLET_ID_COLES_PAY)</string>
-	<key>SERVICE_ID_COLES_PAY</key>
-	<string>$(SERVICE_ID_COLES_PAY)</string>
 	<key>SERVICE_ID_MPGS</key>
 	<string>$(SERVICE_ID_MPGS)</string>
 	<key>SERVICE_ID_MPGS_TEST</key>

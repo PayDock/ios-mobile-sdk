@@ -94,7 +94,6 @@ final class SdkTelemetryTests: XCTestCase {
         let errors: [any Error] = [
             AfterpayError.transactionCanceled,
             ApplePayError.userCanceledPayment,
-            ColesPayError.transactionCanceled,
             PayPalError.userCancelled,
             PayPalVaultError.userCancelled,
             ZipError.transactionCanceled(checkoutId: nil),

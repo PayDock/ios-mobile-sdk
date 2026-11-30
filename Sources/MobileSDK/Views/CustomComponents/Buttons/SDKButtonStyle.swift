@@ -11,13 +11,10 @@ import SwiftUI
 
 enum SDKButtonStyle {
 
-    case image(ImageButtonStyle)
     case custom(CustomButtonStyle)
 
     var isDisabled: Bool {
         switch self {
-        case .image(let style):
-            return style.isDisabled
         case .custom(let style):
             return style.isDisabled
         }
@@ -25,8 +22,6 @@ enum SDKButtonStyle {
 
     var textColour: Color {
         switch self {
-        case .image:
-            return .clear
         case .custom(let style):
             return style.appearance.colors.text
         }
@@ -34,8 +29,6 @@ enum SDKButtonStyle {
 
     var loaderColor: Color {
         switch self {
-        case .image(let style):
-            return style.appearance.spinnerColor
         case .custom(let style):
             return style.appearance.loader.spinnerColor
         }
@@ -43,8 +36,6 @@ enum SDKButtonStyle {
 
     var imageColor: Color {
         switch self {
-        case .image:
-            return .clear // It's a background button only - no image contained
         case .custom(let style):
             return style.appearance.colors.image
         }
@@ -52,8 +43,6 @@ enum SDKButtonStyle {
 
     var image: Image? {
         switch self {
-        case .image:
-            return nil
         case .custom(let style):
             return style.appearance.icon
         }

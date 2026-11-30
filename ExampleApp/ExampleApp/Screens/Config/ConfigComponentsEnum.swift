@@ -22,7 +22,6 @@ enum ConfigComponentsEnum {
     case address
     case clickToPayMetaConfig
     case checkoutOptions
-    case clientId
     case serviceId
     case totalAmount
     case currency
@@ -55,7 +54,6 @@ enum ConfigComponentsEnum {
         case .address: return "Address"
         case .clickToPayMetaConfig: return "Click To Pay Meta Configuration"
         case .checkoutOptions: return "Checkout Options"
-        case .clientId: return "Client ID"
         case .serviceId: return "Service ID"
         case .totalAmount: return "Total Amount"
         case .currency: return "Currency"
@@ -84,7 +82,7 @@ enum ConfigComponentsEnum {
 
     func destinationView(selectedWidget: ConfigWidgetsEnum) -> AnyView {
         switch self {
-        case .widgetAccessToken, .apiAccessToken, .gatewayId, .clientId, .serviceId, .totalAmount, .currency,
+        case .widgetAccessToken, .apiAccessToken, .gatewayId, .serviceId, .totalAmount, .currency,
                     .firstName, .lastName, .email, .phoneNumber, .dateOfBirth:
             return createTextFieldView(selectedWidget: selectedWidget)
         case .collectCardholderName, .storePin, .requestShipping, .tokenize, .activePrimaryButton, .showSubmitButton:
@@ -150,7 +148,6 @@ enum ConfigComponentsEnum {
         case .storePin: return .storePin
         case .requestShipping: return .requestShipping
         case .fundingSource: return .fundingSource
-        case .clientId: return .clientId
         case .serviceId: return .serviceId
         case .totalAmount: return .totalAmount
         case .currency: return .currency

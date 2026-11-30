@@ -61,8 +61,6 @@ struct ConfigTextFieldView: View {
             loadPayPalCurrentValue()
         case .paypalVault:
             loadPayPalVaultCurrentValue()
-        case .colesPay:
-            loadColesPayCurrentValue()
         case .clickToPay:
             loadClickToPayCurrentValue()
         case .zip:
@@ -142,18 +140,6 @@ struct ConfigTextFieldView: View {
         }
     }
 
-    private func loadColesPayCurrentValue() {
-        guard let configKey = configKey,
-              let config = configVM.getConfiguration(for: .colesPay, as: ColesPayConfig.self) else { return }
-
-        switch configKey {
-        case .clientId:
-            textValue = config.clientId
-        default:
-            break
-        }
-    }
-
     private func loadClickToPayCurrentValue() {
         guard let configKey = configKey,
               let config = configVM.getConfiguration(for: .clickToPay, as: ClickToPayWidgetConfig.self) else { return }
@@ -204,8 +190,6 @@ struct ConfigTextFieldView: View {
             updatePayPalConfiguration(with: value)
         case .paypalVault:
             updatePayPalVaultConfiguration(with: value)
-        case .colesPay:
-            updateColesPayConfiguration(with: value)
         case .clickToPay:
             updateClickToPayConfiguration(with: value)
         case .zip:
@@ -336,19 +320,6 @@ struct ConfigTextFieldView: View {
             return
         }
         configVM.updateConfiguration(for: .paypalVault, with: config)
-    }
-
-    private func updateColesPayConfiguration(with value: String) {
-        guard let configKey = configKey,
-              var config = configVM.getConfiguration(for: .colesPay, as: ColesPayConfig.self) else { return }
-
-        switch configKey {
-        case .clientId:
-            config = ColesPayConfig(clientId: value)
-        default:
-            return
-        }
-        configVM.updateConfiguration(for: .colesPay, with: config)
     }
 
     private func updateClickToPayConfiguration(with value: String) {

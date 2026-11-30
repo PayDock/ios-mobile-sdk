@@ -8,7 +8,7 @@ import Foundation
 import XCTest
 @testable import MobileSDK
 
-/// Source scans for widget usage (R_08, R_10): the 13 widget names, and one `reportWidgetOpened(` per public widget,
+/// Source scans for widget usage (R_08, R_10): the 12 widget names, and one `reportWidgetOpened(` per public widget,
 /// in an `.onAppear` of the outermost view of `body` or as the first statement of `makeUIView`.
 final class WidgetUsageScanTests: XCTestCase {
 
@@ -26,7 +26,6 @@ final class WidgetUsageScanTests: XCTestCase {
         .payPal: "PayPal/PayPalWidget.swift",
         .payPalSavePaymentSource: "PayPalVault/PayPalSavePaymentSourceWidget.swift",
         .zip: "Zip/ZipWidget.swift",
-        .colesPay: "ColesPay/ColesPayWidget.swift",
         .clickToPay: "Mastercard/ClickToPayWidget.swift",
         .mpgs3ds: "3DS/MPGS3DSWidget.swift",
         .standalone3ds: "3DS/Standalone3DSWidget.swift"
@@ -39,10 +38,10 @@ final class WidgetUsageScanTests: XCTestCase {
     private static let body = SourceScan.makeRegex(#"^    public var body: some View \{"#)
     private static let makeUIView = SourceScan.makeRegex(#"^    public func makeUIView\("#)
 
-    func testSdkWidget_HasExactlyTheThirteenNames() {
+    func testSdkWidget_HasExactlyTheTwelveNames() {
         XCTAssertEqual(SdkWidget.allCases.map(\.rawValue), [
             "CardDetailsWidget", "GiftCardWidget", "AddressDetailsWidget", "ApplePayWidget", "ApplePaySetupWidget",
-            "AfterpayWidget", "PayPalWidget", "PayPalSavePaymentSourceWidget", "ZipWidget", "ColesPayWidget",
+            "AfterpayWidget", "PayPalWidget", "PayPalSavePaymentSourceWidget", "ZipWidget",
             "ClickToPayWidget", "MPGS3dsWidget", "Standalone3DSWidget"
         ])
         XCTAssertEqual(Set(Self.widgetFiles.keys), Set(SdkWidget.allCases))

@@ -15,7 +15,6 @@ enum SdkWidget: String, CaseIterable {
     case payPal = "PayPalWidget"
     case payPalSavePaymentSource = "PayPalSavePaymentSourceWidget"
     case zip = "ZipWidget"
-    case colesPay = "ColesPayWidget"
     case clickToPay = "ClickToPayWidget"
     case mpgs3ds = "MPGS3dsWidget"
     case standalone3ds = "Standalone3DSWidget"

@@ -12,7 +12,6 @@ enum PaymentMethod: CaseIterable {
     case payPal
     case afterpay
     case mastercard
-    case colesPay
     case zip
 
     var displayName: String {
@@ -22,7 +21,6 @@ enum PaymentMethod: CaseIterable {
         case .payPal: return "PayPal"
         case .afterpay: return "Afterpay"
         case .mastercard: return "Mastercard Click to Pay"
-        case .colesPay: return "Coles Pay"
         case .zip: return "Zip"
         }
     }
@@ -34,7 +32,6 @@ enum PaymentMethod: CaseIterable {
         case .payPal: return "payPal"
         case .afterpay: return "afterpay"
         case .mastercard: return "mastercard"
-        case .colesPay: return "coles-pay"
         case .zip: return "zip"
         }
     }

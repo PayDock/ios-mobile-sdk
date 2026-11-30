@@ -27,8 +27,6 @@ final class ErrorPathScanTests: XCTestCase {
         "Sources/MobileSDK/Utils/PayPalDataCollector/PayPalDataCollectorUtil.swift": 3,
         "Sources/MobileSDK/Views/AfterPay/AfterpayVM.swift": 11,
         "Sources/MobileSDK/Views/Zip/ZipVM.swift": 8,
-        "Sources/MobileSDK/Views/ColesPay/ColesPayVM.swift": 5,
-        "Sources/MobileSDK/Views/ColesPay/ColesPayWebView.swift": 1,
         "Sources/MobileSDK/Views/Mastercard/ClickToPayWidget.swift": 7,
         "Sources/MobileSDK/Views/3DS/MPGS3DSWidget.swift": 5,
         // The Client SDK load failure and the process-terminated path both deliver through `endSession`.
@@ -39,11 +37,9 @@ final class ErrorPathScanTests: XCTestCase {
     private static let taskCounts: [String: Int] = [
         "Sources/MobileSDK/Views/ApplePay/ApplePayVM.swift": 6,
         "Sources/MobileSDK/Views/Zip/ZipWebView.swift": 5,
-        "Sources/MobileSDK/Views/ColesPay/ColesPayWebView.swift": 5,
         "Sources/MobileSDK/Views/AfterPay/AfterpayVM.swift": 4,
         "Sources/MobileSDK/Views/PayPal/PayPalVM.swift": 3,
         "Sources/MobileSDK/Views/Address/AddressVM.swift": 3,
-        "Sources/MobileSDK/Views/ColesPay/ColesPayVM.swift": 3,
         "Sources/MobileSDK/Views/Zip/ZipVM.swift": 2,
         "Sources/MobileSDK/Views/GiftCard/GiftCardVM.swift": 2,
         "Sources/MobileSDK/Views/CardDetails/CardDetailsVM.swift": 2,
@@ -119,7 +115,7 @@ final class ErrorPathScanTests: XCTestCase {
             let count = SourceScan.count(Self.taskRun, in: file.code)
             XCTAssertEqual(count, Self.taskCounts[file.path] ?? 0, "SdkTask.run( sites in \(file.path)")
         }
-        XCTAssertEqual(Self.taskCounts.values.reduce(0, +), 39)
+        XCTAssertEqual(Self.taskCounts.values.reduce(0, +), 31)
     }
 
     func testTelemetryFiles_ReadNoMessageText() throws {

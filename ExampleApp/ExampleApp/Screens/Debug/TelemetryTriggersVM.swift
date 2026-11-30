@@ -109,10 +109,8 @@ import NetworkingLib
         ProjectEnvironment.Keys.mpgsGatewayId,
         ProjectEnvironment.Keys.mpgsTestGatewayId,
         ProjectEnvironment.Keys.gpaymentsServiceId,
-        ProjectEnvironment.Keys.colesPayGatewayId,
         ProjectEnvironment.Keys.afterpayGatewayId,
         ProjectEnvironment.Keys.clickToPayServiceId,
-        ProjectEnvironment.Keys.colesPayClientId,
         ProjectEnvironment.Keys.applePayMerchantId,
         ProjectEnvironment.Keys.zipGatewayId
     ]

@@ -5,7 +5,7 @@ flow in your iOS app. The SDK provides a customisable experience with pre-built 
 handle and support various payment methods.
 
 Once you have setup and initialised the MobileSDK in your application, you can use the MobileSDK
-widgets to access payment flows. These include interacting with ApplePay, Paypal, Afterpay, ColesPay, Zip and 
+widgets to access payment flows. These include interacting with ApplePay, Paypal, Afterpay, Zip and 
 Click To Pay. You can also complete 3DS challenges, capture addresses, securely collect gift card details, 
 and tokenise card details.
 
@@ -123,8 +123,6 @@ The files are `Staging.xcconfig`, `Sandbox.xcconfig`, and `Production.xcconfig`
 *   **`SERVICE_ID_APPLE_PAY`:** Your Paydock service ID for the Apple Pay service. This ID is required to enable Apple Pay as a payment method.
 *   **`SERVICE_ID_PAYPAL`:** Your Paydock service ID for the PayPal gateway. This ID is necessary to enable PayPal as a payment method within the sample app.
 *   **`SERVICE_ID_AFTERPAY`:** Your Paydock service ID for the Afterpay gateway. This ID is required to enable Afterpay as a payment method.
-*   **`SERVICE_ID_COLES_PAY`:** Your Paydock service ID for the Coles Pay gateway. This ID is required to enable Coles Pay as a payment method.
-*   **`WALLET_ID_COLES_PAY`:** The client ID provided by Coles Pay. This ID is required for tagging the Wallet type and using the Coles Pay service.
 *   **`SERVICE_ID_CLICK_TO_PAY`:** Your Paydock service ID for using Click To Pay service. This ID is required to enable Click To Pay as a payment method.
 *   **`SERVICE_ID_ZIP`:** Your Powerboard service ID for the Zip gateway. This ID is required to enable Zip as a payment method.
 *   **`SERVICE_ID_MPGS`:** Your Paydock service ID for the MPGS gateway. This ID is required for 3DS check and transactions.
@@ -149,9 +147,6 @@ SERVICE_ID_APPLE_PAY=your_gateway_id_applepay
 MERCHANT_ID_APPLE_PAY=your_merchant_id_applepay
 // CLICK TO PAY
 SERVICE_ID_CLICK_TO_PAY=your_gateway_id_click_to_pay
-// COLES PAY
-SERVICE_ID_COLES_PAY=your_gateway_id_coles_pay
-WALLET_ID_COLES_PAY=your_wallet_id_coles_pay
 // GPAYMENTS (Standalone 3ds)
 SERVICE_ID_GPAYMENTS=your_gpayments_3ds_gateway_id
 // PAYPAL

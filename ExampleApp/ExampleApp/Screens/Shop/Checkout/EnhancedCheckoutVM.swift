@@ -25,7 +25,6 @@ class EnhancedCheckoutVM: ObservableObject {
     private let mpgs3dsService: DataMPGS3ds.MPGS3dsService
     private let standalone3dsService: DataStandalone3ds.Standalone3dsService
     private let cartManager = CartManager.shared
-    private var colesPayChargeId = ""
 
     // MARK: - Published Properties
 
@@ -124,7 +123,6 @@ class EnhancedCheckoutVM: ObservableObject {
     @Published var payPalToken = ""
     @Published var afterPayToken = ""
     @Published var mastercardToken = ""
-    @Published var colesPayToken = ""
     @Published var zipToken = ""
 
     // UI State
@@ -502,46 +500,6 @@ extension EnhancedCheckoutVM {
             showResultOverlay(success: true, message: "$\(chargeResponse.amount) succesfully charged!")
         case .failure:
             showResultOverlay(success: false, message: "Afterpay transaction failed.")
-        }
-    }
-}
-
-// MARK: - ColesPay
-
-extension EnhancedCheckoutVM {
-
-    func initializeWalletChargeColesPay(completion: @escaping (Result<WalletTokenResult, WalletTokenError>) -> Void) {
-        viewState?.setState(.disabled)
-        let initializeWalletChargeReq = createWalletChargeRequest(
-            gatewayId: ProjectEnvironment.shared.getColesPayGatewayId() ?? "",
-            walletType: nil)
-
-        Task {
-            do {
-                let response = try await chargesService.initialiseColesPayWalletCharge(
-                    initializeWalletChargeReq: initializeWalletChargeReq,
-                    apiAccessToken: apiAccessToken
-                )
-                let token = response.token
-                self.colesPayChargeId = response.charge.id
-                completion(.success(WalletTokenResult(token: token)))
-                self.viewState?.setState(.none)
-            } catch let RequestError.requestError(errorResponse: errorResponse) {
-                completion(.failure(.initialisingWalletToken(reason: errorResponse.error?.message)))
-                viewState?.setState(.none)
-            } catch {
-                completion(.failure(.initialisingWalletToken(reason: nil)))
-                viewState?.setState(.none)
-            }
-        }
-    }
-
-    func handleColesPayResult(_ result: Result<String, ColesPayError>) {
-        switch result {
-        case .success:
-            captureColesPayCharge()
-        case let .failure(error):
-            showResultOverlay(success: false, message: error.customMessage)
         }
     }
 }
@@ -1132,27 +1090,6 @@ extension EnhancedCheckoutVM {
                 showResultOverlay(success: true, message: "\(result.data.amount) \(result.data.currency) successfully charged!")
             } catch {
                 showResultOverlay(success: false, message: "Payment failed. Please try again.")
-            }
-        }
-    }
-
-    private func captureColesPayCharge() {
-        isLoading = true
-        Task {
-            do {
-                // For Coles Pay - a delay is needed as order is still processing with hook that needs to be fired to finish payment setup
-                // If this hook has not completed, this charge will fail with error "Charge in invalid state for capture".
-                // Improvement to add polling of charge state and when in correct state then finish the charge.
-                try await Task.sleep(for: .seconds(2))
-                let res = try await chargesService.captureChargeColesPay(chargeId: colesPayChargeId, apiAccessToken: apiAccessToken)
-                showResultOverlay(success: true, message: "Coles Pay Charge successful: \(res.data.amount) \(res.data.currency)")
-            } catch let RequestError.requestError(errorResponse: errorResponse) {
-                isLoading = false
-                let errorMessage = errorResponse.error?.message ?? errorResponse.errorSummary?.message ?? "Unknown error"
-                showResultOverlay(success: false, message: errorMessage)
-            } catch {
-                isLoading = false
-                showResultOverlay(success: false, message: "Unknown error")
             }
         }
     }

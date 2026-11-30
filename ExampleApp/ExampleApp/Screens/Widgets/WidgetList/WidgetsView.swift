@@ -22,7 +22,6 @@ struct WidgetsView: View {
         WidgetItem(destination: AnyView(GiftCardExampleView()), title: "Gift Card", subtitle: "Standalone Gift Card form"),
         WidgetItem(destination: AnyView(MPGS3dsExampleView()), title: "MPGS 3DS", subtitle: "MPGS Integrated 3DS widget"),
         WidgetItem(destination: AnyView(Standalone3DSExampleView()), title: "Standalone 3DS", subtitle: "Standalone 3DS widget"),
-        WidgetItem(destination: AnyView(ColesPayExampleView()), title: "Coles Pay", subtitle: "Standalone Coles Pay widget"),
         WidgetItem(destination: AnyView(AfterpayExampleView()), title: "Afterpay", subtitle: "Standalone Afterpay widget"),
         WidgetItem(destination: AnyView(ClickToPayExampleView()), title: "Click to Pay", subtitle: "ClickToPay flow"),
         WidgetItem(destination:
