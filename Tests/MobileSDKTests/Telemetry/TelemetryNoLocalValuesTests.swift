@@ -61,7 +61,19 @@ final class TelemetryNoLocalValuesTests: XCTestCase {
         XCTAssertEqual(body.components(separatedBy: "TelemetryCollector.").count - 1, 1, "one collector lookup")
         XCTAssertTrue(body.contains("endpoint: TelemetryCollector.logsURL(for: environment)"))
         XCTAssertEqual(body.components(separatedBy: "selectTelemetry(").count - 1, 1, "one selection")
+        XCTAssertTrue(body.contains("createActive: activeFactory(environment: environment, sessionId: sessionId)"),
+                      "the runtime takes the SDK's session ID")
         XCTAssertFalse(body.contains("#if"), "one path in every build")
+    }
+
+    /// MD-64: the runtime takes `MobileSDK.sessionId`, so the property and the records carry the same ID.
+    func testConfigureMobileSDK_BindsTelemetryWithTheSDKsSessionId() throws {
+        let lines = try SourceScan.file(at: "Sources/MobileSDK/MobileSDK.swift").code
+        let start = try XCTUnwrap(lines.firstIndex { $0.contains("func configureMobileSDK(") }, "configureMobileSDK not found")
+        let body = Self.declaration(startingAt: start, in: lines)
+
+        XCTAssertTrue(body.contains("TelemetryBinding.bindTelemetry(environment: config.environment, sessionId: sessionId)"),
+                      "telemetry takes MobileSDK.sessionId")
     }
 
     // MARK: - Helpers

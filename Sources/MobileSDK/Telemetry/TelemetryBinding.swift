@@ -18,13 +18,20 @@ enum TelemetryBinding {
     /// The facade SDK code reads: `NoOpTelemetry` until `bind`.
     static var current: any Telemetry { lock.withLock { bound } }
 
+    /// A new session ID: a random, lower-cased UUID, the shape `session.id` must have. `MobileSDK` makes one at SDK
+    /// start; never a merchant or customer value.
+    static func newSessionId() -> String {
+        RandomIdGenerator().newId()
+    }
+
     /// Selects and binds at `configureMobileSDK`, one path in every build, debug and release. A test process
     /// (`TelemetryTestHost.isTestProcess`) binds the no-op and creates nothing (R_14). Otherwise the environment's
     /// collector (`TelemetryCollector.logsURL(for:)`, R_01) is the only input: no build reads a local value, and no
-    /// request carries a key (R_02, R_05).
+    /// request carries a key (R_02, R_05). An active runtime stamps `sessionId` on every record.
     @discardableResult
     static func bindTelemetry(
         environment: SDKEnvironment,
+        sessionId: String,
         processEnvironment: [String: String] = ProcessInfo.processInfo.environment,
         hostBundleIdentifier: String? = Bundle.main.bundleIdentifier
     ) -> any Telemetry {
@@ -33,11 +40,18 @@ enum TelemetryBinding {
         }
         let selection = selectTelemetry(
             endpoint: TelemetryCollector.logsURL(for: environment),
-            createActive: {
-                ActiveTelemetry.create(endpoint: $0, sdkVersion: SDKVersion.current, environmentName: environment.rawValue)
-            }
+            createActive: activeFactory(environment: environment, sessionId: sessionId)
         )
         return bind(selection)
+    }
+
+    /// The production factory `bindTelemetry` selects with: `ActiveTelemetry.create` for the environment and the
+    /// SDK's session ID.
+    static func activeFactory(environment: SDKEnvironment, sessionId: String) -> (String) -> ActiveTelemetry {
+        {
+            ActiveTelemetry.create(endpoint: $0, sdkVersion: SDKVersion.current, environmentName: environment.rawValue,
+                                   sessionId: sessionId)
+        }
     }
 
     /// Makes `selection.telemetry` the facade, then calls `selection.runtime.start()` once if it is active. While an

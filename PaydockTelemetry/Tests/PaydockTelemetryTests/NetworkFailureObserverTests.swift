@@ -246,7 +246,8 @@ final class NetworkFailureObserverTests: XCTestCase {
         let dispatcher = QueueingDispatcher()
         let store = RecordingDurableStore()
         let telemetry = ActiveTelemetry(endpoint: TelemetryFixtures.endpoint,
-                                        deviceContextProvider: FakeDeviceContextProvider(), dispatcher: dispatcher,
+                                        deviceContextProvider: FakeDeviceContextProvider(),
+                                        sessionId: RandomIdGenerator().newId(), dispatcher: dispatcher,
                                         ports: ActiveTelemetry.Ports(store: store, requestObservers: slot))
         telemetry.start()
         XCTAssertEqual(slot.setCount, 1)

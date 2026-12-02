@@ -7,5 +7,5 @@
 /// The SDK's release version at runtime. Bump it with `VERSION_NAME` in `ExampleApp/ExampleApp/Configs/Version.xcconfig`:
 /// `SDKVersionTests` fails when they differ.
 enum SDKVersion {
-    static let current = "4.10.0"
+    static let current = "4.10.1"
 }

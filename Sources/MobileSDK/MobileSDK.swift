@@ -12,6 +12,13 @@ import BinProcessing
 public class MobileSDK {
 
     public static let shared = MobileSDK()
+
+    /// This SDK session's ID: a random UUID (e.g. `"7d1c3a9e-5b2f-4e8a-9c6d-0f4b8a2e1d37"`) that every telemetry record
+    /// of the session carries. A new one is created each time the SDK starts, i.e. once per app launch, and it never
+    /// changes during the session, even when telemetry is off. Store it with your own analytics and include it when you
+    /// report an issue, so Paydock can find the matching records. It holds no merchant or customer data. Crashes and
+    /// hangs that MetricKit reports are delivered on the next launch and carry that launch's session ID.
+    public let sessionId: String
     private(set) var config: MobileSDKConfig?
     private let fontRegistration: FontRegistration
     private let loadedClientSdkVersionLock = NSLock()
@@ -30,6 +37,7 @@ public class MobileSDK {
 
     private init(fontRegistration: FontRegistration = FontRegistration()) {
         self.fontRegistration = fontRegistration
+        self.sessionId = TelemetryBinding.newSessionId()
         setup()
     }
 
@@ -41,7 +49,7 @@ public class MobileSDK {
         self.config = config
         // Once we have setup our config, we are able to setup our networking based on the environment
         setupNetworkLayer()
-        TelemetryBinding.bindTelemetry(environment: config.environment)
+        TelemetryBinding.bindTelemetry(environment: config.environment, sessionId: sessionId)
         BinProcessing.startBinDataRefreshCoordinator()
         BinProcessing.triggerBinDataRefreshAtSDKInit()
     }

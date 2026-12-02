@@ -40,6 +40,7 @@ final class TelemetryContractTests: XCTestCase {
         let active = ActiveTelemetry(
             endpoint: TelemetryFixtures.endpoint,
             deviceContextProvider: FakeDeviceContextProvider(),
+            sessionId: RandomIdGenerator().newId(),
             dispatcher: ImmediateDispatcher()
         )
         let facade: any Telemetry = active
