@@ -184,9 +184,9 @@ details, standalone 3DS, MPGS 3DS, PayPal and Apple Pay): each attempt's start a
 never an amount, card data or a message. The two 3DS widgets' payment records also carry the 3DS charge ID Paydock
 issued, when known (`paydock.3ds.charge_id`), and the standalone 3DS widget's finish on a success or a decline the
 authentication flow (`paydock.3ds.flow`: `frictionless`, `challenge` or `decoupled`); the token itself is never sent.
-Records carry codes, types, a random per-install ID and a random ID per payment attempt, never card data, message
-text, request or response bodies, headers or real IDs other than that 3DS charge ID. They go to the environment's
-Paydock collector over HTTPS, gzipped:
+Records carry codes, types, a random per-install ID, a random per-session ID and a random ID per payment attempt,
+never card data, message text, request or response bodies, headers or real IDs other than that 3DS charge ID. They go
+to the environment's Paydock collector over HTTPS, gzipped:
 
 | Environment | Collector |
 |---|---|
@@ -196,9 +196,23 @@ Paydock collector over HTTPS, gzipped:
 The SDK holds no key: no request carries an `Authorization` header, and no build reads a local setting. Details of
 the records: `PaydockTelemetry/README.md`.
 
-There is nothing to set up and no API change: `configureMobileSDK` is unchanged, and telemetry never throws, never
-blocks your app and never changes a result the SDK delivers to you. A crash handler you install is chained and always
+There is nothing to set up, and `configureMobileSDK` is unchanged. Telemetry never throws, never blocks your app and
+never changes a result the SDK delivers to you. A crash handler you install is chained and always
 called.
+
+### Telemetry session ID
+
+`MobileSDK.shared.sessionId` is the ID of the current SDK session: a random UUID that every telemetry record of the
+session carries. A new one is created each time the SDK starts (once per app launch), and it doesn't change while the
+app runs, even when telemetry is off. It holds no merchant or customer data.
+
+```swift
+let sessionId = MobileSDK.shared.sessionId
+```
+
+Store it with your own analytics events, and include it when you report an issue to Paydock: it lets us find the SDK's
+records of that session. Crashes and hangs that MetricKit reports are delivered on the next launch and carry that
+launch's session ID.
 
 ### Privacy
 

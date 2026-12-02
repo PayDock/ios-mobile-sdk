@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.10.1] - Unreleased
+
+### Added
+- `MobileSDK.shared.sessionId`: the telemetry session ID. Include it when you report an issue so Paydock can find the
+  matching records.
+
 ## [4.10.0] - 2026-11-24
 
 ### Added

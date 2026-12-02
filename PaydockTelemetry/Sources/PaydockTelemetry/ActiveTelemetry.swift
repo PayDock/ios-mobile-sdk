@@ -122,7 +122,7 @@ package final class ActiveTelemetry: Telemetry, TelemetryRuntime, @unchecked Sen
     }
 
     package let endpoint: String
-    /// `idGenerator.newId()`, once, at init.
+    /// The SDK's session ID, given at init: every record of this runtime carries it.
     package let sessionId: String
     /// This session's record IDs.
     package let sequence: RecordSequence
@@ -149,7 +149,7 @@ package final class ActiveTelemetry: Telemetry, TelemetryRuntime, @unchecked Sen
         deviceContextProvider: any DeviceContextProvider,
         clock: any Clock = SystemClock(),
         monotonic: any MonotonicClock = SystemMonotonicClock(),
-        idGenerator: any IdGenerator = RandomIdGenerator(),
+        sessionId: String,
         dispatcher: any TelemetryDispatcher = SerialTelemetryDispatcher(),
         ports: Ports = Ports(),
         scheduleOnMain: @escaping MainScheduler = ActiveTelemetry.mainQueue
@@ -162,7 +162,6 @@ package final class ActiveTelemetry: Telemetry, TelemetryRuntime, @unchecked Sen
         self.ports = ports
         self.scheduleOnMain = scheduleOnMain
         self.sequence = RecordSequence()
-        let sessionId = idGenerator.newId()
         self.sessionId = sessionId
         self.state = TelemetryState(enabled: true, sessionId: sessionId)
         let runner = ExportRunner(
@@ -186,7 +185,9 @@ package final class ActiveTelemetry: Telemetry, TelemetryRuntime, @unchecked Sen
 
     /// Production wiring; no I/O on the calling thread: the file store resolves its directory on first use, the
     /// transport builds its client on the first send, and the lifecycle and the monitor register only at start.
-    package static func create(endpoint: String, sdkVersion: String, environmentName: String) -> ActiveTelemetry {
+    /// `sessionId` is the SDK's, made once per SDK start.
+    package static func create(endpoint: String, sdkVersion: String, environmentName: String,
+                               sessionId: String) -> ActiveTelemetry {
         let provider = DefaultDeviceContextProvider(
             platform: ApplePlatformInfo(),
             installationIds: InstallationIdStore(store: UserDefaultsKeyValueStore(), idGenerator: RandomIdGenerator()),
@@ -208,7 +209,7 @@ package final class ActiveTelemetry: Telemetry, TelemetryRuntime, @unchecked Sen
             resolver: DladdrAddressResolver(),
             requestObservers: NetworkingLibObserverSlot()
         )
-        return ActiveTelemetry(endpoint: endpoint, deviceContextProvider: provider, ports: ports)
+        return ActiveTelemetry(endpoint: endpoint, deviceContextProvider: provider, sessionId: sessionId, ports: ports)
     }
 
     package func report(_ event: TelemetryEvent) {

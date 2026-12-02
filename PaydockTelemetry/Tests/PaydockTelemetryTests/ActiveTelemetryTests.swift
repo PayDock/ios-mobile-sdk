@@ -11,13 +11,6 @@ import XCTest
 
 final class ActiveTelemetryTests: XCTestCase {
 
-    /// Gives the same session ID every time.
-    private struct FixedIdGenerator: IdGenerator {
-        let id: String
-
-        func newId() -> String { id }
-    }
-
     /// Blocks every export until the test opens the gate, and says when the first one has begun.
     private final class GatedExporter: Exporter, @unchecked Sendable {
         let entered = DispatchSemaphore(value: 0)
@@ -68,21 +61,20 @@ final class ActiveTelemetryTests: XCTestCase {
         XCTAssertEqual(telemetry.endpoint, TelemetryFixtures.endpoint)
     }
 
-    func testInitialState_IsEnabled_WithTheSessionId() {
+    func testInitialState_IsEnabled_WithTheGivenSessionId() {
         let telemetry = makeTelemetry()
 
         XCTAssertEqual(telemetry.sessionId, Self.sessionId)
         XCTAssertEqual(telemetry.currentState(), TelemetryState(enabled: true, sessionId: Self.sessionId))
     }
 
-    func testTwoInstances_HaveDifferentSessionIds() {
-        let first = ActiveTelemetry(endpoint: TelemetryFixtures.endpoint, deviceContextProvider: provider,
-                                    dispatcher: dispatcher)
-        let second = ActiveTelemetry(endpoint: TelemetryFixtures.endpoint, deviceContextProvider: provider,
-                                     dispatcher: dispatcher)
+    /// MD-64: the production wiring keeps the SDK's session ID; nothing is started.
+    func testCreate_KeepsTheGivenSessionId() {
+        let telemetry = ActiveTelemetry.create(endpoint: TelemetryFixtures.endpoint, sdkVersion: "0.0.0-test",
+                                               environmentName: "sandbox", sessionId: Self.sessionId)
 
-        XCTAssertNotEqual(first.sessionId, second.sessionId)
-        XCTAssertFalse(first.sessionId.isEmpty)
+        XCTAssertEqual(telemetry.sessionId, Self.sessionId)
+        XCTAssertEqual(telemetry.currentState().sessionId, Self.sessionId)
     }
 
     func testStart_Twice_BuildsTheContextOnce() {
@@ -117,7 +109,7 @@ final class ActiveTelemetryTests: XCTestCase {
         defer { gate.signal() }
         XCTAssertTrue(serial.post { gate.wait() })
         let telemetry = ActiveTelemetry(endpoint: TelemetryFixtures.endpoint, deviceContextProvider: provider,
-                                        dispatcher: serial)
+                                        sessionId: Self.sessionId, dispatcher: serial)
         let event = TelemetryFixtures.sdkError()
 
         let started = Date()
@@ -376,6 +368,7 @@ final class ActiveTelemetryTests: XCTestCase {
             deviceContextProvider: provider,
             clock: clock,
             monotonic: FixedMonotonicClock(),
+            sessionId: RandomIdGenerator().newId(),
             dispatcher: ImmediateDispatcher(),
             ports: ActiveTelemetry.Ports(store: FileDurableStore(directory: { directory }), exporter: exporter)
         )
@@ -440,7 +433,7 @@ final class ActiveTelemetryTests: XCTestCase {
         let slot = FakeRequestObserverSlot(previous)
         let telemetry = ActiveTelemetry(endpoint: "https://api-sandbox.paydock.com/v1/logs", deviceContextProvider: provider,
                                         clock: clock,
-                                        monotonic: FixedMonotonicClock(), idGenerator: FixedIdGenerator(id: Self.sessionId),
+                                        monotonic: FixedMonotonicClock(), sessionId: Self.sessionId,
                                         dispatcher: dispatcher,
                                         ports: ActiveTelemetry.Ports(store: store, requestObservers: slot))
         telemetry.start()
@@ -518,7 +511,7 @@ final class ActiveTelemetryTests: XCTestCase {
             deviceContextProvider: provider,
             clock: clock,
             monotonic: FixedMonotonicClock(),
-            idGenerator: FixedIdGenerator(id: Self.sessionId),
+            sessionId: Self.sessionId,
             dispatcher: dispatcher ?? self.dispatcher,
             ports: ActiveTelemetry.Ports(
                 store: store ?? self.store,

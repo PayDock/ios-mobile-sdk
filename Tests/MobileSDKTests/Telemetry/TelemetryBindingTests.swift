@@ -104,8 +104,7 @@ final class TelemetryBindingTests: XCTestCase {
         for endpoint in [nil, "", " "] as [String?] {
             let selection = selectTelemetry(
                 endpoint: endpoint,
-                createActive: { ActiveTelemetry.create(endpoint: $0, sdkVersion: SDKVersion.current,
-                                                       environmentName: SDKEnvironment.production.rawValue) }
+                createActive: TelemetryBinding.activeFactory(environment: .production, sessionId: MobileSDK.shared.sessionId)
             )
             TelemetryBinding.bind(selection)
             assertNoOp(selection)
@@ -230,6 +229,44 @@ final class TelemetryBindingTests: XCTestCase {
         XCTAssertEqual(inactive.reports, [])
     }
 
+    // MARK: - Session ID (MD-64)
+
+    /// The SDK's session ID has the shape `session.id` must have: a lower-cased UUID.
+    func testSessionId_IsALowerCasedUUID() {
+        let sessionId = MobileSDK.shared.sessionId
+
+        XCTAssertNotNil(UUID(uuidString: sessionId))
+        XCTAssertEqual(sessionId, sessionId.lowercased())
+    }
+
+    /// One ID per SDK start: `configureMobileSDK` keeps it, with telemetry off (the no-op, in this test process).
+    func testSessionId_IsKeptAcrossConfigureMobileSDK_WithTelemetryOff() {
+        let before = MobileSDK.shared.sessionId
+
+        MobileSDK.shared.configureMobileSDK(config: MobileSDKConfig(environment: .sandbox))
+        MobileSDK.shared.configureMobileSDK(config: MobileSDKConfig(environment: .sandbox))
+
+        XCTAssertFalse(TelemetryBinding.current.isActive)
+        XCTAssertEqual(MobileSDK.shared.sessionId, before)
+    }
+
+    func testNewSessionId_IsNewEachTime() {
+        XCTAssertNotEqual(TelemetryBinding.newSessionId(), TelemetryBinding.newSessionId())
+    }
+
+    /// The binding's production factory creates the runtime with the SDK's session ID, so its records carry
+    /// `MobileSDK.shared.sessionId`; nothing is started.
+    func testActiveFactory_CreatesTheRuntime_WithTheSDKsSessionId() throws {
+        let selection = selectTelemetry(
+            endpoint: Self.endpoint,
+            createActive: TelemetryBinding.activeFactory(environment: .sandbox, sessionId: MobileSDK.shared.sessionId)
+        )
+
+        let telemetry = try XCTUnwrap(selection.telemetry as? ActiveTelemetry)
+        XCTAssertEqual(telemetry.sessionId, MobileSDK.shared.sessionId)
+        XCTAssertEqual(telemetry.currentState().sessionId, MobileSDK.shared.sessionId)
+    }
+
     // MARK: - Helpers
 
     @discardableResult
@@ -286,6 +323,7 @@ private final class CountingActiveFactory {
         let telemetry = ActiveTelemetry(
             endpoint: endpoint,
             deviceContextProvider: provider,
+            sessionId: TelemetryBinding.newSessionId(),
             dispatcher: ImmediateDispatcher(),
             ports: ActiveTelemetry.Ports(store: FileDurableStore(directory: { directory }), lifecycle: lifecycle,
                                          connection: connection, diagnostics: diagnostics,

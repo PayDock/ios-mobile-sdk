@@ -56,7 +56,8 @@ final class TelemetryTestHostTests: XCTestCase {
 
         for process in testProcesses {
             for environment in [SDKEnvironment.sandbox, .staging, .production] {
-                let bound = TelemetryBinding.bindTelemetry(environment: environment, processEnvironment: process.environment,
+                let bound = TelemetryBinding.bindTelemetry(environment: environment, sessionId: MobileSDK.shared.sessionId,
+                                                           processEnvironment: process.environment,
                                                            hostBundleIdentifier: process.bundleIdentifier)
 
                 XCTAssertTrue(bound is NoOpTelemetry, environment.rawValue)

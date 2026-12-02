@@ -72,24 +72,28 @@ final class TelemetryReleaseTests: XCTestCase {
         XCTAssertFalse(TelemetryTestHost.isTestProcess(environment: Self.formerVariables,
                                                        bundleIdentifier: Self.appBundleIdentifier))
 
-        let bound = TelemetryBinding.bindTelemetry(environment: .sandbox, processEnvironment: Self.formerVariables,
+        let bound = TelemetryBinding.bindTelemetry(environment: .sandbox, sessionId: MobileSDK.shared.sessionId,
+                                                   processEnvironment: Self.formerVariables,
                                                    hostBundleIdentifier: Self.appBundleIdentifier)
 
         let telemetry = try XCTUnwrap(bound as? ActiveTelemetry)
         XCTAssertTrue(telemetry.isActive)
         XCTAssertEqual(telemetry.endpoint, TelemetryCollector.devLogsURL)
+        XCTAssertEqual(telemetry.sessionId, MobileSDK.shared.sessionId)
         XCTAssertTrue((TelemetryBinding.current as? ActiveTelemetry) === telemetry)
     }
 
     /// R_14: the test runner's bundle ID, or `XCTestConfigurationFilePath`, binds the no-op.
     func testBindTelemetry_InATestProcess_BindsTheNoOp() {
-        let byBundle = TelemetryBinding.bindTelemetry(environment: .sandbox, processEnvironment: [:],
+        let byBundle = TelemetryBinding.bindTelemetry(environment: .sandbox, sessionId: MobileSDK.shared.sessionId,
+                                                      processEnvironment: [:],
                                                       hostBundleIdentifier: TelemetryTestHost.testRunnerBundleIdentifier)
         XCTAssertTrue(byBundle is NoOpTelemetry)
         XCTAssertTrue(TelemetryBinding.current is NoOpTelemetry)
 
         let byKey = TelemetryBinding.bindTelemetry(
             environment: .production,
+            sessionId: MobileSDK.shared.sessionId,
             processEnvironment: [TelemetryTestHost.configurationKey: "/tmp/run.xctestconfiguration"],
             hostBundleIdentifier: Self.appBundleIdentifier
         )
@@ -129,9 +133,7 @@ final class TelemetryReleaseTests: XCTestCase {
     private static func select(_ environment: SDKEnvironment) -> TelemetrySelection {
         selectTelemetry(
             endpoint: TelemetryCollector.logsURL(for: environment),
-            createActive: {
-                ActiveTelemetry.create(endpoint: $0, sdkVersion: SDKVersion.current, environmentName: environment.rawValue)
-            }
+            createActive: TelemetryBinding.activeFactory(environment: environment, sessionId: MobileSDK.shared.sessionId)
         )
     }
     #endif

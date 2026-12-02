@@ -37,12 +37,6 @@ final class ActiveTelemetryCrashTests: XCTestCase {
         }
     }
 
-    private struct FixedIdGenerator: IdGenerator {
-        let id: String
-
-        func newId() -> String { id }
-    }
-
     static let forwarded = Forwarded()
 
     private static let entryPoint: Handler = { _ in }
@@ -123,6 +117,7 @@ final class ActiveTelemetryCrashTests: XCTestCase {
         XCTAssertEqual(store.crashSaved.count, 1)
         XCTAssertEqual(saved.id, "\(Self.sessionId)-1")
         XCTAssertEqual(saved.sessionId, Self.sessionId)
+        XCTAssertEqual(saved.value("log.record.uid"), .string("\(Self.sessionId)-1"))
         XCTAssertEqual(saved.value("paydock.crash.source"), .string("nsexception"))
         XCTAssertEqual(saved.value("paydock.exception.in_sdk"), .bool(true))
         XCTAssertEqual(Self.forwarded.names, ["NSInvalidArgumentException"])
@@ -337,7 +332,7 @@ final class ActiveTelemetryCrashTests: XCTestCase {
             deviceContextProvider: FakeDeviceContextProvider(),
             clock: clock,
             monotonic: FixedMonotonicClock(),
-            idGenerator: FixedIdGenerator(id: sessionId),
+            sessionId: sessionId,
             dispatcher: dispatcher ?? self.dispatcher,
             ports: ActiveTelemetry.Ports(
                 store: store,
