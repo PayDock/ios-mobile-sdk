@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Changed
+- `Package.swift` no longer depends on `SwiftLintPlugins`: an app that adds the SDK no longer resolves or downloads
+  SwiftLint, and Xcode no longer asks to trust its build plugin. No API change.
 - Telemetry (MD-122): a `PayPalWidget` payment record now reads the charge status of the capture response. The
   `paydock.payment.finished` record carries it as `paydock.charge.status` when it is `complete`, `pending`, `inreview`
   or `wallet_initialized` (any other status sends no value), and its outcome is the new `unconfirmed` for `inreview`

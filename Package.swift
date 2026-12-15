@@ -19,8 +19,7 @@ let package = Package(
         // Dependencies declare other packages that this package depends on.
         .package(url: "https://github.com/afterpay/sdk-ios", exact: "5.9.0"),
         .package(url: "https://github.com/paypal/paypal-ios/", exact: "2.0.1"),
-        .package(url: "https://github.com/PayDock/ios-core-networking", exact: "1.5.0"),
-        .package(url: "https://github.com/SimplyDanny/SwiftLintPlugins", exact: "0.59.1")
+        .package(url: "https://github.com/PayDock/ios-core-networking", exact: "1.5.0")
     ],
     targets: [
         // Internal shared models
@@ -218,9 +217,6 @@ let package = Package(
                 .copy("MobileSDK/Resources/JSON/paypal_vault_setup_token_success_response.json"),
                 .copy("MobileSDK/Resources/JSON/paypal_vault_get_client_id_success_response.json"),
                 .copy("MobileSDK/Resources/JSON/paypal_vault_payment_token_success_response.json")
-            ],
-            plugins: [
-                .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins")
             ]
         ),
         .testTarget(
@@ -239,9 +235,6 @@ let package = Package(
                 .copy("MobileSDKTests/Resources/JSON/paypal_vault_setup_token_success_response.json"),
                 .copy("MobileSDKTests/Resources/JSON/paypal_vault_get_client_id_success_response.json"),
                 .copy("MobileSDKTests/Resources/JSON/paypal_vault_payment_token_success_response.json")
-            ],
-            plugins: [
-                .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins")
             ]
         )
     ]
