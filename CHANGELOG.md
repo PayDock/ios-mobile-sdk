@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [4.11.0] - 2026-12-15
 
 ### Changed
 - `Package.swift` no longer depends on `SwiftLintPlugins`: an app that adds the SDK no longer resolves or downloads
@@ -27,7 +27,7 @@
   `.captureChargeColesPay`.
 - Telemetry no longer has the `ColesPayWidget` widget name or the `COLES_PAY_MESSAGE_UNREADABLE` code.
 
-## [4.10.1] - Unreleased
+## [4.10.1] - 2026-12-02
 
 ### Added
 - `MobileSDK.shared.sessionId`: the telemetry session ID. Include it when you report an issue so Paydock can find the
