@@ -30,6 +30,8 @@ package enum RecordBody {
             parts = [values.text("paydock.widget")]
         case "paydock.payment.finished":
             parts = [values.text("paydock.widget"), values.text("paydock.payment.outcome"), values.text("paydock.error.code")]
+        case "paydock.payment.step":
+            parts = [values.text("paydock.widget"), values.text("paydock.step.name")]
         case "paydock.telemetry.dropped":
             parts = [values.text("paydock.dropped.reason"), values.text("paydock.dropped.count").map { "\($0) records" }]
         default:

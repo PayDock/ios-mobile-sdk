@@ -20,7 +20,7 @@ final class TelemetryContractTests: XCTestCase {
         XCTAssertFalse(rawErrorPaths(in: ("probe", NSError(domain: "SampleDomain", code: 1)), path: "probe").isEmpty)
 
         let events = Self.everyEvent()
-        XCTAssertEqual(Set(events.map(Self.kind)).count, 8)
+        XCTAssertEqual(Set(events.map(Self.kind)).count, 9)
         XCTAssertEqual(Set(Self.everyNetworkError().map(Self.kind)).count, 3)
 
         for event in events {
@@ -61,7 +61,7 @@ final class TelemetryContractTests: XCTestCase {
     func testReportedIntent_GivesBackTheSameEvent() {
         let event = TelemetryEvent.sdkError(error: TelemetryEvent.ErrorInfo(type: "Sample.Error", frames: []), errorCode: "SAMPLE")
 
-        guard case let .reported(reported) = TelemetryIntent.reported(event) else {
+        guard case let .reported(reported, _, _) = TelemetryIntent.reported(event, now: 0, elapsed: 0) else {
             return XCTFail("TelemetryIntent.reported does not match .reported")
         }
         XCTAssertEqual(reported, event)
@@ -100,6 +100,8 @@ final class TelemetryContractTests: XCTestCase {
             .paymentStarted(widget: "SampleWidget", paymentId: "9b2e4f61-7c3a-4d58-a1e9-3f0d6b8c2a17"),
             .paymentFinished(widget: "SampleWidget", paymentId: "9b2e4f61-7c3a-4d58-a1e9-3f0d6b8c2a17", outcome: .error,
                              errorCode: "SAMPLE_CODE", durationMs: 1_200),
+            .paymentStep(widget: "SampleWidget", paymentId: "9b2e4f61-7c3a-4d58-a1e9-3f0d6b8c2a17",
+                         step: TelemetryEvent.Step(name: .challengeStarted, seq: 2, elapsedMs: 310)),
             .dropped(reason: .storeFull, count: 2)
         ]
         let failures: [TelemetryEvent] = everyNetworkError().map { failure in
@@ -126,6 +128,7 @@ final class TelemetryContractTests: XCTestCase {
         case .widgetOpened: return "widgetOpened"
         case .paymentStarted: return "paymentStarted"
         case .paymentFinished: return "paymentFinished"
+        case .paymentStep: return "paymentStep"
         case .dropped: return "dropped"
         }
     }

@@ -30,6 +30,7 @@ class PayPalVM: ObservableObject {
     private var token = ""
     /// The open payment attempt (D24), from the button tap until the checkout's end.
     var payment: PaymentAttempt?
+    var steps: StepTrail?
 
     // MARK: - Handlers
 
@@ -65,6 +66,7 @@ class PayPalVM: ObservableObject {
 
     func handleButtonTap() {
         payment = SdkTelemetry.startPayment(.payPal)
+        steps = SdkTelemetry.startSteps(payment)
         updateLoadingState(isLoading: true)
         tokenRequest { [weak self] result in
             SdkTask.run(widget: .payPal) {
@@ -72,6 +74,7 @@ class PayPalVM: ObservableObject {
                 case .success(let response):
                     self?.token = response.token
                     self?.initializePayPalSDK()
+                    SdkTelemetry.step(self?.steps, .walletTokenReceived)
 
                 case .failure(let failure):
                     self?.updateLoadingState(isLoading: false)
@@ -79,6 +82,7 @@ class PayPalVM: ObservableObject {
                     SdkTelemetry.reportSdkError(tokenFailure, widget: .payPal)
                     if let self { SdkTelemetry.finishPayment(&self.payment, .failed(tokenFailure)) }
                     self?.completion(.failure(tokenFailure))
+                    SdkTelemetry.stepFailed(self?.steps, tokenFailure)
                 }
             }
         }
@@ -91,6 +95,7 @@ class PayPalVM: ObservableObject {
                 updateLoadingState(isLoading: false)
                 return
             }
+            SdkTelemetry.step(steps, .orderCreated)
 
             let coreConfig = CoreConfig(clientID: clientId, environment: Constants.payPalEnvironment)
             let payPalClient = PayPalWebCheckoutClient(config: coreConfig)
@@ -104,8 +109,11 @@ class PayPalVM: ObservableObject {
                 SdkTelemetry.reportSdkError(PayPalError.userCancelled, widget: .payPal)
                 SdkTelemetry.finishPayment(&payment, .cancelled)
                 completion(.failure(.userCancelled))
+                SdkTelemetry.step(steps, .approvalSkipped,
+                                  .init(inBackground: UIApplication.shared.applicationState == .background))
                 return
             }
+            SdkTelemetry.step(steps, .approvalStarted)
 
             payPalClient.start(request: payPalWebRequest) { [weak self] result in
                 guard let self else { return }
@@ -113,6 +121,7 @@ class PayPalVM: ObservableObject {
                 switch result {
                 case .success(let checkoutResult):
                     self.handlePayPalSuccess(result: checkoutResult)
+                    SdkTelemetry.step(steps, .approvalFinished)
                 case .failure(let error):
                     self.handlePayPalError(error)
                 }
@@ -131,6 +140,7 @@ class PayPalVM: ObservableObject {
             SdkTelemetry.reportSdkError(failure, widget: .payPal)
             SdkTelemetry.finishPayment(&payment, .failed(failure))
             self.completion(.failure(failure))
+            SdkTelemetry.stepFailed(steps, failure, api: errorResponse)
 
         } catch {
             updateLoadingState(isLoading: false)
@@ -138,6 +148,7 @@ class PayPalVM: ObservableObject {
             SdkTelemetry.reportSdkError(failure, widget: .payPal)
             SdkTelemetry.finishPayment(&payment, .failed(failure))
             self.completion(.failure(failure))
+            SdkTelemetry.stepFailed(steps, failure)
         }
         return nil
     }
@@ -153,6 +164,7 @@ class PayPalVM: ObservableObject {
             SdkTelemetry.finishPayment(&payment, .failed(failure))
             completion(.failure(failure))
             updateLoadingState(isLoading: false)
+            SdkTelemetry.stepFailed(steps, failure, api: errorResponse)
 
         } catch {
             let failure = PayPalError.unknownError(error as? RequestError)
@@ -160,6 +172,7 @@ class PayPalVM: ObservableObject {
             SdkTelemetry.finishPayment(&payment, .failed(failure))
             completion(.failure(failure))
             updateLoadingState(isLoading: false)
+            SdkTelemetry.stepFailed(steps, failure)
         }
         return nil
     }
@@ -172,11 +185,13 @@ class PayPalVM: ObservableObject {
             SdkTelemetry.finishPayment(&payment, .failed(PayPalError.unknownError(nil)))
             completion(.failure(.unknownError(nil)))
             updateLoadingState(isLoading: false)
+            SdkTelemetry.stepFailed(steps, PayPalError.unknownError(nil))
             return
         }
 
         SdkTask.run(widget: .payPal) { [self] in
             do {
+                SdkTelemetry.step(steps, .captureStarted)
                 let walletChargeData = try await chargesService.captureWalletCharge(
                     widgetAccessToken: token,
                     paymentMethodId: paymentMethodId,
@@ -187,7 +202,7 @@ class PayPalVM: ObservableObject {
                     currency: walletChargeData.currency
                 )
 
-                SdkTelemetry.finishPayment(&payment, .success)
+                SdkTelemetry.finishPayment(&payment, .captured(chargeStatus: walletChargeData.status))
                 self.completion(.success(chargeResponse))
                 updateLoadingState(isLoading: false)
 
@@ -197,6 +212,7 @@ class PayPalVM: ObservableObject {
                 SdkTelemetry.finishPayment(&payment, .failed(failure))
                 self.completion(.failure(failure))
                 updateLoadingState(isLoading: false)
+                SdkTelemetry.stepFailed(steps, failure, api: errorResponse)
 
             } catch {
                 let failure = PayPalError.unknownError(error as? RequestError)
@@ -204,6 +220,7 @@ class PayPalVM: ObservableObject {
                 SdkTelemetry.finishPayment(&payment, .failed(failure))
                 self.completion(.failure(failure))
                 updateLoadingState(isLoading: false)
+                SdkTelemetry.stepFailed(steps, failure)
             }
         }
     }
@@ -226,11 +243,16 @@ class PayPalVM: ObservableObject {
             SdkTelemetry.reportSdkError(failure, widget: .payPal)
             SdkTelemetry.finishPayment(&payment, .failed(failure))
             completion(.failure(failure))
+            SdkTelemetry.step(steps, .approvalFailed,
+                              .init(payPalErrorCode: coreError.code, payPalErrorDomain: coreError.domain))
+            SdkTelemetry.stepFailed(steps, failure)
         } else {
             let failure = PayPalError.unknownError(error as? RequestError)
             SdkTelemetry.reportSdkError(failure, widget: .payPal)
             SdkTelemetry.finishPayment(&payment, .failed(failure))
             completion(.failure(failure))
+            SdkTelemetry.step(steps, .approvalFailed)
+            SdkTelemetry.stepFailed(steps, failure)
         }
 
         updateLoadingState(isLoading: false)
@@ -266,5 +288,13 @@ class PayPalVM: ObservableObject {
 
         self.isLoading = isLoading
         viewState.isDisabled = isLoading
+    }
+
+    func appDidEnterBackground() {
+        SdkTelemetry.appBackgrounded(steps, open: payment != nil)
+    }
+
+    func appWillEnterForeground() {
+        SdkTelemetry.appForegrounded(steps, open: payment != nil)
     }
 }

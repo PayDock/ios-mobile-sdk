@@ -307,7 +307,7 @@ private extension RecordingTelemetry {
             switch event {
             case let .paymentStarted(_, _, charge3dsId):
                 return .some(charge3dsId)
-            case let .paymentFinished(_, _, _, _, _, charge3dsId, _):
+            case let .paymentFinished(_, _, _, _, _, charge3dsId, _, _):
                 return .some(charge3dsId)
             default:
                 return nil
@@ -318,7 +318,7 @@ private extension RecordingTelemetry {
     /// Every finish, in order.
     var finishes: [Finish] {
         events.compactMap { event in
-            guard case let .paymentFinished(_, _, outcome, _, _, charge3dsId, flow) = event else {
+            guard case let .paymentFinished(_, _, outcome, _, _, charge3dsId, flow, _) = event else {
                 return nil
             }
             return Finish(outcome: outcome, charge3dsId: charge3dsId, flow: flow)

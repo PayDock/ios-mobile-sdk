@@ -21,7 +21,7 @@ package enum RecordFactory {
                                body: RecordBody.of(attributes), attributes: attributes)
     }
 
-    /// The crash's own time, or else when the reducer created the record.
+    /// The crash's own time, or else when the event was reported.
     private static func time(of pending: PendingRecord) -> Int64 {
         if case let .crash(_, _, _, _, _, _, occurredAt) = pending.event, let occurredAt {
             return occurredAt
@@ -72,6 +72,9 @@ package enum RecordFactory {
         case .paymentStarted, .paymentFinished:
             addPayment(event, to: &fields)
             return .info
+        case let .paymentStep(widget, paymentId, step):
+            addStep(step, widget: widget, paymentId: paymentId, to: &fields)
+            return .info
         case let .dropped(reason, count):
             fields.put("event.name", "paydock.telemetry.dropped")
             fields.put("paydock.dropped.reason", reason.rawValue)
@@ -80,7 +83,8 @@ package enum RecordFactory {
         }
     }
 
-    /// D24, D25: a payment record's fields; `paydock.error.code` only for the `error` outcome; the 3DS fields when present.
+    /// D24, D25: a payment record's fields; `paydock.error.code` only for the `error` outcome; `paydock.charge.status`
+    /// only for the `success` and `unconfirmed` outcomes; the 3DS fields when present.
     private static func addPayment(_ event: TelemetryEvent, to fields: inout Fields) {
         switch event {
         case let .paymentStarted(widget, paymentId, charge3dsId):
@@ -88,18 +92,51 @@ package enum RecordFactory {
             fields.put("paydock.widget", widget)
             fields.put("paydock.payment.id", paymentId)
             fields.put("paydock.3ds.charge_id", charge3dsId)
-        case let .paymentFinished(widget, paymentId, outcome, errorCode, durationMs, charge3dsId, flow):
+        case let .paymentFinished(widget, paymentId, outcome, errorCode, durationMs, charge3dsId, flow, chargeStatus):
             fields.put("event.name", "paydock.payment.finished")
             fields.put("paydock.widget", widget)
             fields.put("paydock.error.code", outcome == .error ? errorCode : nil)
             fields.put("paydock.payment.id", paymentId)
             fields.put("paydock.payment.outcome", outcome.rawValue)
             fields.put("paydock.payment.duration_ms", durationMs)
+            fields.put("paydock.charge.status", outcome == .success || outcome == .unconfirmed ? chargeStatus?.rawValue : nil)
             fields.put("paydock.3ds.charge_id", charge3dsId)
             fields.put("paydock.3ds.flow", flow?.rawValue)
         default:
             break
         }
+    }
+
+    /// § 5.10: a step's fields, each when present and non-empty.
+    private static func addStep(_ step: TelemetryEvent.Step, widget: String, paymentId: String, to fields: inout Fields) {
+        let own = step.fields
+        fields.put("event.name", "paydock.payment.step")
+        fields.put("paydock.widget", widget)
+        fields.put("paydock.error.code", own.errorCode)
+        fields.put("server.address", own.serverAddress)
+        fields.put("error.type", own.errorType?.rawValue)
+        fields.put("paydock.api.status", own.apiStatus.map(Int64.init))
+        fields.put("paydock.api.error.code", own.apiErrorCode)
+        fields.put("paydock.payment.id", paymentId)
+        fields.put("paydock.3ds.charge_id", step.charge3dsId)
+        fields.put("paydock.step.name", step.name.rawValue)
+        fields.put("paydock.step.seq", Int64(step.seq))
+        fields.put("paydock.step.elapsed_ms", step.elapsedMs)
+        fields.put("paydock.step.duration_ms", own.durationMs)
+        fields.put("paydock.step.count", own.count.map(Int64.init))
+        fields.put("paydock.step.reason", own.reason)
+        fields.put("paydock.step.source", own.source)
+        fields.put("paydock.step.error_name", own.errorName)
+        fields.put("paydock.step.terminal_index", own.terminalIndex.map(Int64.init))
+        fields.put("paydock.page.id", own.pageId)
+        fields.put("paydock.client_sdk.version", own.clientSdkVersion)
+        fields.put("paydock.3ds.status", own.status3ds)
+        fields.put("paydock.3ds.error.code", own.errorCode3ds)
+        fields.put("paydock.3ds.error.process_code", own.processCode3ds)
+        fields.put("paydock.3ds.error.message", own.errorMessage3ds)
+        fields.put("paydock.app.in_background", own.inBackground)
+        fields.put("paydock.paypal.error.code", own.payPalErrorCode.map(Int64.init))
+        fields.put("paydock.paypal.error.domain", own.payPalErrorDomain)
     }
 
     /// The exception fields of a crash, an SDK error or an uncaught error.

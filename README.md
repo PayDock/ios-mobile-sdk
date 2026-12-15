@@ -175,8 +175,11 @@ From 4.10.0 the SDK sends its own diagnostics in every environment, **production
 app, debug and release: crashes in the app (marked when they come from the SDK), the SDK's own errors, the failed
 attempts of its Paydock API requests, the widgets a session opens and the payment attempts of five widgets (card
 details, standalone 3DS, MPGS 3DS, PayPal and Apple Pay): each attempt's start and its end, with the outcome
-(`success`, `declined`, `error` or `cancelled`), its duration and, on an error, the error code your app receives,
-never an amount, card data or a message. The two 3DS widgets' payment records also carry the 3DS charge ID Paydock
+(`success`, `declined`, `error`, `cancelled` or, for PayPal only, `unconfirmed`), its duration and, on an error, the
+error code your app receives, never an amount, card data or a message. A PayPal attempt's end also carries the charge
+status of the capture response when it is `complete`, `pending`, `inreview` or `wallet_initialized`
+(`paydock.charge.status`); `inreview` and `wallet_initialized` end as `unconfirmed`, and your app receives the same
+success result as before. The two 3DS widgets' payment records also carry the 3DS charge ID Paydock
 issued, when known (`paydock.3ds.charge_id`), and the standalone 3DS widget's finish on a success or a decline the
 authentication flow (`paydock.3ds.flow`: `frictionless`, `challenge` or `decoupled`); the token itself is never sent.
 Records carry codes, types, a random per-install ID, a random per-session ID and a random ID per payment attempt,

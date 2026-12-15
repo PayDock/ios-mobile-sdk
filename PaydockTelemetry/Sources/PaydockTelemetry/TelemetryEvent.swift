@@ -50,9 +50,14 @@ package enum TelemetryEvent: Sendable, Equatable {
 
     /// D24, D25, § 5.9. `errorCode` only for `.error`: the code the merchant receives. `durationMs` is the reducer's: any
     /// value a caller passes is replaced by the measured duration. `charge3dsId`: 3DS widgets only, when known. `flow`:
-    /// `Standalone3DSWidget` only, on `.success` and `.declined`.
+    /// `Standalone3DSWidget` only, on `.success` and `.declined`. `chargeStatus`: `PayPalWidget` only, on `.success` and
+    /// `.unconfirmed`.
     case paymentFinished(widget: String, paymentId: String, outcome: PaymentOutcome, errorCode: String? = nil,
-                         durationMs: Int64? = nil, charge3dsId: String? = nil, flow: ThreeDSFlow? = nil)
+                         durationMs: Int64? = nil, charge3dsId: String? = nil, flow: ThreeDSFlow? = nil,
+                         chargeStatus: ChargeStatus? = nil)
+
+    /// § 5.10: one step of an attempt. `paymentId`: the attempt's, the same as its start.
+    case paymentStep(widget: String, paymentId: String, step: Step)
 
     /// Spec § 5.8. Only the telemetry target creates it (I7); SDK code never reports it.
     case dropped(reason: DroppedReason, count: Int)
@@ -152,10 +157,107 @@ package enum TelemetryEvent: Sendable, Equatable {
     package enum CrashKind: String, Sendable, Equatable { case exception, signal, hang, osKill = "os_kill" }
 
     /// Raw values are the wire names (`paydock.payment.outcome`).
-    package enum PaymentOutcome: String, Sendable, Equatable, CaseIterable { case success, declined, error, cancelled }
+    package enum PaymentOutcome: String, Sendable, Equatable, CaseIterable { case success, declined, error, cancelled, unconfirmed }
+
+    /// Raw values are the wire names (`paydock.charge.status`): the only charge statuses a record may carry.
+    package enum ChargeStatus: String, Sendable, Equatable, CaseIterable {
+        case complete, pending, inreview, walletInitialized = "wallet_initialized"
+
+        /// The listed status with exactly this text; nil for any other text, or none.
+        package static func parse(_ text: String?) -> ChargeStatus? {
+            text.flatMap(ChargeStatus.init(rawValue:))
+        }
+    }
 
     /// Raw values are the wire names (`paydock.3ds.flow`).
     package enum ThreeDSFlow: String, Sendable, Equatable, CaseIterable { case frictionless, challenge, decoupled }
+
+    /// § 5.10: a step's position in its attempt and its own fields. Codes and listed values only, never message text.
+    package struct Step: Sendable, Equatable {
+        package let name: StepName
+        package let seq: Int
+        package let elapsedMs: Int64
+        package let charge3dsId: String?
+        package let fields: StepFields
+
+        package init(name: StepName, seq: Int, elapsedMs: Int64, charge3dsId: String? = nil,
+                     fields: StepFields = StepFields()) {
+            self.name = name
+            self.seq = seq
+            self.elapsedMs = elapsedMs
+            self.charge3dsId = charge3dsId
+            self.fields = fields
+        }
+    }
+
+    /// The optional § 5.10 step fields.
+    package struct StepFields: Sendable, Equatable {
+        package let errorCode: String?
+        package let serverAddress: String?
+        package let errorType: TransportKind?
+        package let apiStatus: Int?
+        package let apiErrorCode: String?
+        package let durationMs: Int64?
+        package let count: Int?
+        package let reason: String?
+        package let source: String?
+        package let errorName: String?
+        package var terminalIndex: Int?
+        package let pageId: String?
+        package let clientSdkVersion: String?
+        package let status3ds: String?
+        package let errorCode3ds: String?
+        package let processCode3ds: String?
+        package let errorMessage3ds: String?
+        package let inBackground: Bool?
+        package let payPalErrorCode: Int?
+        package let payPalErrorDomain: String?
+
+        package init(errorCode: String? = nil, serverAddress: String? = nil, errorType: TransportKind? = nil,
+                     apiStatus: Int? = nil, apiErrorCode: String? = nil, durationMs: Int64? = nil, count: Int? = nil,
+                     reason: String? = nil, source: String? = nil, errorName: String? = nil, terminalIndex: Int? = nil,
+                     pageId: String? = nil, clientSdkVersion: String? = nil, status3ds: String? = nil,
+                     errorCode3ds: String? = nil, processCode3ds: String? = nil, errorMessage3ds: String? = nil,
+                     inBackground: Bool? = nil, payPalErrorCode: Int? = nil, payPalErrorDomain: String? = nil) {
+            self.errorCode = errorCode
+            self.serverAddress = serverAddress
+            self.errorType = errorType
+            self.apiStatus = apiStatus
+            self.apiErrorCode = apiErrorCode
+            self.durationMs = durationMs
+            self.count = count
+            self.reason = reason
+            self.source = source
+            self.errorName = errorName
+            self.terminalIndex = terminalIndex
+            self.pageId = pageId
+            self.clientSdkVersion = clientSdkVersion
+            self.status3ds = status3ds
+            self.errorCode3ds = errorCode3ds
+            self.processCode3ds = processCode3ds
+            self.errorMessage3ds = errorMessage3ds
+            self.inBackground = inBackground
+            self.payPalErrorCode = payPalErrorCode
+            self.payPalErrorDomain = payPalErrorDomain
+        }
+    }
+
+    /// Raw values are the wire names (`paydock.step.name`).
+    package enum StepName: String, Sendable, Equatable, CaseIterable {
+        case pageLoadStarted = "page_load_started", pageHtmlLoaded = "page_html_loaded"
+        case clientSdkLoaded = "client_sdk_loaded", clientSdkLoadFailed = "client_sdk_load_failed"
+        case loadCalled = "load_called", loadFailed = "load_failed", pageFinished = "page_finished"
+        case authInfo = "auth_info", challengeStarted = "challenge_started", challengeLoaded = "challenge_loaded"
+        case challengeCompleted = "challenge_completed", decoupledStarted = "decoupled_started"
+        case authSuccess = "auth_success", authReject = "auth_reject", chargeError = "charge_error"
+        case errorDetail = "error_detail"
+        case widgetFailed = "widget_failed", appBackgrounded = "app_backgrounded", appForegrounded = "app_foregrounded"
+        case widgetRemoved = "widget_removed"
+        case tokenRequestStarted = "token_request_started"
+        case walletTokenReceived = "wallet_token_received", orderCreated = "order_created"
+        case approvalSkipped = "approval_skipped", approvalStarted = "approval_started"
+        case approvalFinished = "approval_finished", approvalFailed = "approval_failed", captureStarted = "capture_started"
+    }
 
     /// Raw values are the wire names (`paydock.dropped.reason`).
     package enum DroppedReason: String, Sendable, Equatable {

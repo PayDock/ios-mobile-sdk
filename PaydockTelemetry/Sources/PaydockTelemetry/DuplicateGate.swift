@@ -10,7 +10,7 @@ package enum DuplicateGate {
     private static let attemptKey = "paydock.http.attempt"
     /// Never merged: a notice, and the payment records (each attempt is its own).
     private static let unmergedNames: Set<String> = [
-        "paydock.telemetry.dropped", "paydock.payment.started", "paydock.payment.finished"
+        "paydock.telemetry.dropped", "paydock.payment.started", "paydock.payment.finished", "paydock.payment.step"
     ]
 
     private static let commonKeys = ["exception.type", "exception.stacktrace", "paydock.widget"]

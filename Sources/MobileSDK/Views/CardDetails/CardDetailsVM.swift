@@ -25,6 +25,7 @@ class CardDetailsVM: ObservableObject {
     @Published var isLoading = false
     /// The open payment attempt (D24), from the tokenisation's start until its end.
     var payment: PaymentAttempt?
+    var steps: StepTrail?
     @Published var showLoaders = true
     @Published var policyAccepted = false {
         didSet {
@@ -105,6 +106,7 @@ class CardDetailsVM: ObservableObject {
         // than racing it — this is what makes callers' own re-entrancy guards durable.
         guard !isLoading else { return }
         payment = SdkTelemetry.startPayment(.cardDetails)
+        steps = SdkTelemetry.startSteps(payment)
         updateLoadingState(isLoading: true)
 
         SdkTask.run(widget: .cardDetails) { [self] in
@@ -113,6 +115,7 @@ class CardDetailsVM: ObservableObject {
                 SdkTelemetry.reportSdkError(SilentFailure.cardExpiryUnreadable, widget: .cardDetails)
                 SdkTelemetry.finishPayment(&payment, .failed(SilentFailure.cardExpiryUnreadable))
                 updateLoadingState(isLoading: false)
+                SdkTelemetry.stepFailed(steps, SilentFailure.cardExpiryUnreadable)
                 return
             }
 
@@ -129,6 +132,7 @@ class CardDetailsVM: ObservableObject {
                 cardCcv: cardDetailsFormManager.securityCodeText,
                 storeCcv: config.storeSecurityCode,
                 savedCardConsentAccepted: config.allowSaveCard != nil ? policyAccepted : nil)
+            SdkTelemetry.step(steps, .tokenRequestStarted)
 
             do {
                 let cardToken = try await paymentSourcesService.createToken(
@@ -144,14 +148,24 @@ class CardDetailsVM: ObservableObject {
                 SdkTelemetry.reportSdkError(failure, widget: .cardDetails)
                 SdkTelemetry.finishPayment(&payment, .failed(failure))
                 completion(.failure(failure))
+                SdkTelemetry.stepFailed(steps, failure, api: errorResponse)
             } catch {
                 updateLoadingState(isLoading: false)
                 let failure = CardDetailsError.unknownError(error as? RequestError)
                 SdkTelemetry.reportSdkError(failure, widget: .cardDetails)
                 SdkTelemetry.finishPayment(&payment, .failed(failure))
                 completion(.failure(failure))
+                SdkTelemetry.stepFailed(steps, failure)
             }
         }
+    }
+
+    func appDidEnterBackground() {
+        SdkTelemetry.appBackgrounded(steps, open: payment != nil)
+    }
+
+    func appWillEnterForeground() {
+        SdkTelemetry.appForegrounded(steps, open: payment != nil)
     }
 
     // MARK: - Validation

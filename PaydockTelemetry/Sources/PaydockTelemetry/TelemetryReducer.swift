@@ -15,8 +15,9 @@ package enum TelemetryReducer {
         var next = state
         var effects: [TelemetryEffect] = []
         switch intent {
-        case let .reported(event):
-            effects = reported(event, &next, now: now, elapsed: elapsed, sequence: sequence)
+        case let .reported(event, reportedAt, reportedElapsed):
+            effects = reported(event, &next, reportedAt: reportedAt, reportedElapsed: reportedElapsed, now: now,
+                               elapsed: elapsed, sequence: sequence)
         case let .flush(source):
             if source == .timer {
                 next.flushScheduled = false
@@ -48,7 +49,8 @@ package enum TelemetryReducer {
     /// without an open attempt, or else its record with the measured duration and no cap check; otherwise the hourly
     /// cap, or a new record (a widget opened is remembered, a payment started is opened), the threshold export and the
     /// timer.
-    private static func reported(_ event: TelemetryEvent, _ state: inout TelemetryState, now: Int64, elapsed: Int64,
+    private static func reported(_ event: TelemetryEvent, _ state: inout TelemetryState, reportedAt: Int64,
+                                 reportedElapsed: Int64, now: Int64, elapsed: Int64,
                                  sequence: RecordSequence) -> [TelemetryEffect] {
         if case .dropped = event {
             return [.drop(.notReportable)]
@@ -59,16 +61,17 @@ package enum TelemetryReducer {
         if case let .widgetOpened(widget) = event, state.openedWidgets.contains(widget) {
             return [.drop(.alreadyOpened)]
         }
-        if case let .paymentFinished(widget, paymentId, outcome, errorCode, _, charge3dsId, flow) = event {
+        if case let .paymentFinished(widget, paymentId, outcome, errorCode, _, charge3dsId, flow, chargeStatus) = event {
             guard let index = state.openPayments.firstIndex(where: { $0.id == paymentId }) else {
                 return [.drop(.paymentNotOpen)]
             }
             let attempt = state.openPayments.remove(at: index)
             roll(&state, elapsed: elapsed)
             let finished = TelemetryEvent.paymentFinished(widget: widget, paymentId: paymentId, outcome: outcome,
-                                                          errorCode: errorCode, durationMs: max(0, elapsed - attempt.startedAt),
-                                                          charge3dsId: charge3dsId, flow: flow)
-            return created(finished, &state, now: now, sequence: sequence)
+                                                          errorCode: errorCode,
+                                                          durationMs: max(0, reportedElapsed - attempt.startedAt),
+                                                          charge3dsId: charge3dsId, flow: flow, chargeStatus: chargeStatus)
+            return created(finished, &state, at: reportedAt, now: now, sequence: sequence)
         }
 
         roll(&state, elapsed: elapsed)
@@ -79,18 +82,19 @@ package enum TelemetryReducer {
             state.openedWidgets.insert(widget)
         }
         if case let .paymentStarted(_, paymentId, _) = event {
-            state.openPayments.append(TelemetryState.OpenPayment(id: paymentId, startedAt: elapsed))
+            state.openPayments.append(TelemetryState.OpenPayment(id: paymentId, startedAt: reportedElapsed))
             if state.openPayments.count > Limits.maxOpenPayments {
                 state.openPayments.removeFirst(state.openPayments.count - Limits.maxOpenPayments)
             }
         }
-        return created(event, &state, now: now, sequence: sequence)
+        return created(event, &state, at: reportedAt, now: now, sequence: sequence)
     }
 
     /// A new record: persisted, counted in `pending` and the hour, then the threshold export and the timer.
-    private static func created(_ event: TelemetryEvent, _ state: inout TelemetryState, now: Int64,
+    private static func created(_ event: TelemetryEvent, _ state: inout TelemetryState, at reportedAt: Int64, now: Int64,
                                 sequence: RecordSequence) -> [TelemetryEffect] {
-        let record = PendingRecord(id: newId(state, sequence), sessionId: state.sessionId, event: event, createdAt: now)
+        let record = PendingRecord(id: newId(state, sequence), sessionId: state.sessionId, event: event,
+                                   createdAt: reportedAt)
         var effects: [TelemetryEffect] = [.persist(record)]
         state.pending += 1
         state.createdInWindow += 1

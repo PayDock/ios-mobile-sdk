@@ -66,6 +66,25 @@ enum GoldenFixtures {
         let durationMs: Int64?
         let charge3dsId: String?
         let flow: String?
+        let chargeStatus: String?
+        let name: String?
+        let seq: Int?
+        let elapsedMs: Int64?
+        let httpStatus: Int?
+        let errorType: String?
+        let apiStatus: Int?
+        let apiErrorCode: String?
+        let errorName: String?
+        let terminalIndex: Int?
+        let pageId: String?
+        let clientSdkVersion: String?
+        let status3ds: String?
+        let errorCode3ds: String?
+        let processCode3ds: String?
+        let inBackground: Bool?
+        let didCrash: Bool?
+        let payPalErrorCode: Int?
+        let payPalErrorDomain: String?
     }
 
     /// A class, so an error can hold its cause.
@@ -226,8 +245,11 @@ enum GoldenFixtures {
                 errorCode: event.code,
                 durationMs: event.durationMs,
                 charge3dsId: event.charge3dsId,
-                flow: try event.flow.map { try required(TelemetryEvent.ThreeDSFlow(rawValue: $0), "flow") }
+                flow: try event.flow.map { try required(TelemetryEvent.ThreeDSFlow(rawValue: $0), "flow") },
+                chargeStatus: try event.chargeStatus.map { try required(TelemetryEvent.ChargeStatus.parse($0), "chargeStatus") }
             )
+        case "PaymentStep":
+            return try paymentStep(event)
         case "Dropped":
             return .dropped(reason: try required(TelemetryEvent.DroppedReason(rawValue: event.reason ?? ""), "dropped reason"),
                             count: try required(event.count, "count"))
@@ -246,6 +268,28 @@ enum GoldenFixtures {
             threadName: event.thread,
             occurredAt: occurredAt
         )
+    }
+
+    private static func paymentStep(_ event: EventInput) throws -> TelemetryEvent {
+        guard event.httpStatus == nil, event.didCrash == nil else {
+            throw MappingError("PaymentStep: the event model has no httpStatus or didCrash")
+        }
+        let fields = TelemetryEvent.StepFields(
+            errorCode: event.code, serverAddress: event.serverAddress,
+            errorType: try event.errorType.map { try required(TelemetryEvent.TransportKind(rawValue: $0), "errorType") },
+            apiStatus: event.apiStatus, apiErrorCode: event.apiErrorCode, durationMs: event.durationMs, count: event.count,
+            reason: event.reason, source: event.source, errorName: event.errorName, terminalIndex: event.terminalIndex,
+            pageId: event.pageId, clientSdkVersion: event.clientSdkVersion, status3ds: event.status3ds,
+            errorCode3ds: event.errorCode3ds, processCode3ds: event.processCode3ds, inBackground: event.inBackground,
+            payPalErrorCode: event.payPalErrorCode, payPalErrorDomain: event.payPalErrorDomain
+        )
+        let step = TelemetryEvent.Step(
+            name: try required(TelemetryEvent.StepName(rawValue: event.name ?? ""), "step name"),
+            seq: try required(event.seq, "seq"), elapsedMs: try required(event.elapsedMs, "elapsedMs"),
+            charge3dsId: event.charge3dsId, fields: fields
+        )
+        return .paymentStep(widget: try required(event.widget, "widget"), paymentId: try required(event.paymentId, "paymentId"),
+                            step: step)
     }
 
     private static func networkFailure(_ event: EventInput) throws -> TelemetryEvent {

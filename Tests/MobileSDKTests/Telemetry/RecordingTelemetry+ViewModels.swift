@@ -38,7 +38,7 @@ extension RecordingTelemetry {
             switch event {
             case let .paymentStarted(widget, _, _):
                 return .started(SdkWidget(rawValue: widget))
-            case let .paymentFinished(widget, _, outcome, errorCode, _, _, _):
+            case let .paymentFinished(widget, _, outcome, errorCode, _, _, _, _):
                 return .finished(SdkWidget(rawValue: widget), outcome, errorCode)
             default:
                 return nil
@@ -51,11 +51,36 @@ extension RecordingTelemetry {
     var paymentIds: [String] {
         events.compactMap { event in
             switch event {
-            case let .paymentStarted(_, paymentId, _), let .paymentFinished(_, paymentId, _, _, _, _, _):
+            case let .paymentStarted(_, paymentId, _), let .paymentFinished(_, paymentId, _, _, _, _, _, _):
                 return paymentId
             default:
                 return nil
             }
+        }
+    }
+
+    /// The charge status of every `.paymentFinished` reported, in order (§ 5.9).
+    var chargeStatuses: [TelemetryEvent.ChargeStatus?] {
+        events.compactMap { event -> TelemetryEvent.ChargeStatus?? in
+            guard case let .paymentFinished(_, _, _, _, _, _, _, chargeStatus) = event else {
+                return nil
+            }
+            return .some(chargeStatus)
+        }
+    }
+
+    struct StepReport: Equatable {
+        let name: TelemetryEvent.StepName
+        let seq: Int
+        let fields: TelemetryEvent.StepFields
+    }
+
+    var steps: [StepReport] {
+        events.compactMap { event in
+            guard case let .paymentStep(_, _, step) = event else {
+                return nil
+            }
+            return StepReport(name: step.name, seq: step.seq, fields: step.fields)
         }
     }
 

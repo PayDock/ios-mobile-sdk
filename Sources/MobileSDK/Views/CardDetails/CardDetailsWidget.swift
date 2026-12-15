@@ -98,6 +98,12 @@ public struct CardDetailsWidget: View {
         }
         .onChange(of: isValid) { onFormValidityChange?($0) }
         .onAppear { SdkTelemetry.reportWidgetOpened(.cardDetails) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            viewModel.appDidEnterBackground()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            viewModel.appWillEnterForeground()
+        }
     }
 
     private var cardholderNameTextField: some View {

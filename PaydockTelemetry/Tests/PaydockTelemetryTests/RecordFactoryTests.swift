@@ -26,7 +26,9 @@ final class RecordFactoryTests: XCTestCase {
             (.widgetOpened(widget: "CardDetailsWidget"), .info), (.dropped(reason: .tooOld, count: 3), .warn),
             (.paymentStarted(widget: "PayPalWidget", paymentId: Self.paymentId), .info),
             (.paymentFinished(widget: "PayPalWidget", paymentId: Self.paymentId, outcome: .error, errorCode: "PAYPAL_UNKNOWN",
-                              durationMs: 10), .info)
+                              durationMs: 10), .info),
+            (.paymentStep(widget: "PayPalWidget", paymentId: Self.paymentId,
+                          step: TelemetryEvent.Step(name: .orderCreated, seq: 2, elapsedMs: 480)), .info)
         ]
         for (event, severity) in cases {
             XCTAssertEqual(record(event).severity, severity, "\(event)")
@@ -295,7 +297,8 @@ final class RecordFactoryTests: XCTestCase {
             XCTAssertEqual(finished.value("paydock.payment.outcome"), .string(outcome.rawValue))
             XCTAssertEqual(finished.body, "paydock.payment.finished · ApplePayWidget · \(outcome.rawValue)")
         }
-        XCTAssertEqual(TelemetryEvent.PaymentOutcome.allCases.map(\.rawValue), ["success", "declined", "error", "cancelled"])
+        XCTAssertEqual(TelemetryEvent.PaymentOutcome.allCases.map(\.rawValue),
+                       ["success", "declined", "error", "cancelled", "unconfirmed"])
     }
 
     func testPaymentFinished_AnErrorWithoutACode_HasNone() {
@@ -304,6 +307,83 @@ final class RecordFactoryTests: XCTestCase {
 
         XCTAssertNil(finished.value("paydock.error.code"))
         XCTAssertEqual(finished.body, "paydock.payment.finished · Standalone3DSWidget · error")
+    }
+
+    // MARK: - Steps (§ 5.10)
+
+    func testAFullStep_GivesItsKeysInAllowlistOrder_AtInfo() {
+        let fields = TelemetryEvent.StepFields(
+            errorCode: "WebViewException", serverAddress: "widget.paydock.com", errorType: .timeout, apiStatus: 400,
+            apiErrorCode: "invalid_transaction_details", durationMs: 870, count: 2, reason: "load", source: "poll",
+            errorName: "TypeError", terminalIndex: 1, pageId: "b4d7e2a9-6c13-4f85-9a0e-2d8c5f7b1a36",
+            clientSdkVersion: "1.127.2", status3ds: "pending", errorCode3ds: "E_3DS", processCode3ds: "P_01",
+            errorMessage3ds: "Authentication failed", inBackground: true, payPalErrorCode: 3, payPalErrorDomain: "PayPalClientErrorDomain"
+        )
+        let step = record(.paymentStep(widget: "Standalone3DSWidget", paymentId: Self.paymentId,
+                                       step: TelemetryEvent.Step(name: .widgetFailed, seq: 4, elapsedMs: 30_012,
+                                                                 charge3dsId: "6741b9c2e4a17f0d3c5b8a9e", fields: fields)))
+
+        let keys = [
+            "event.name", "session.id", "log.record.uid", "network.connection.type", "paydock.widget", "paydock.error.code",
+            "server.address", "error.type", "paydock.api.status", "paydock.api.error.code", "paydock.payment.id",
+            "paydock.3ds.charge_id", "paydock.step.name", "paydock.step.seq", "paydock.step.elapsed_ms",
+            "paydock.step.duration_ms", "paydock.step.count", "paydock.step.reason", "paydock.step.source",
+            "paydock.step.error_name", "paydock.step.terminal_index", "paydock.page.id", "paydock.client_sdk.version",
+            "paydock.3ds.status", "paydock.3ds.error.code", "paydock.3ds.error.process_code", "paydock.3ds.error.message",
+            "paydock.app.in_background", "paydock.paypal.error.code", "paydock.paypal.error.domain"
+        ]
+        XCTAssertEqual(step.severity, .info)
+        XCTAssertEqual(step.eventName, "paydock.payment.step")
+        XCTAssertEqual(step.attributes.map(\.key), keys)
+        XCTAssertEqual(keys, Allowlist.recordKeys.filter(keys.contains))
+        XCTAssertEqual(step.value("paydock.step.name"), .string("widget_failed"))
+        XCTAssertEqual(step.value("paydock.step.seq"), .int(4))
+        XCTAssertEqual(step.value("paydock.step.elapsed_ms"), .int(30_012))
+        XCTAssertEqual(step.value("error.type"), .string("timeout"))
+        XCTAssertEqual(step.value("paydock.api.status"), .int(400))
+        XCTAssertEqual(step.value("paydock.step.terminal_index"), .int(1))
+        XCTAssertEqual(step.value("paydock.3ds.error.message"), .string("Authentication failed"))
+        XCTAssertEqual(step.value("paydock.app.in_background"), .bool(true))
+        XCTAssertEqual(step.value("paydock.paypal.error.code"), .int(3))
+        XCTAssertNil(step.value("paydock.webview.did_crash"))
+    }
+
+    func testAStep_LeavesOutNilAndEmptyValues() {
+        let fields = TelemetryEvent.StepFields(reason: "", pageId: "")
+        let step = record(.paymentStep(widget: "CardDetailsWidget", paymentId: Self.paymentId,
+                                       step: TelemetryEvent.Step(name: .tokenRequestStarted, seq: 1, elapsedMs: 0,
+                                                                 charge3dsId: "", fields: fields)))
+
+        XCTAssertEqual(step.attributes.map(\.key), [
+            "event.name", "session.id", "log.record.uid", "network.connection.type", "paydock.widget", "paydock.payment.id",
+            "paydock.step.name", "paydock.step.seq", "paydock.step.elapsed_ms"
+        ])
+        XCTAssertEqual(step.value("paydock.step.elapsed_ms"), .int(0))
+    }
+
+    func testEveryStepName_IsItsWireName() {
+        XCTAssertEqual(TelemetryEvent.StepName.allCases.map(\.rawValue), [
+            "page_load_started", "page_html_loaded", "client_sdk_loaded", "client_sdk_load_failed", "load_called",
+            "load_failed", "page_finished", "auth_info", "challenge_started", "challenge_loaded", "challenge_completed",
+            "decoupled_started", "auth_success", "auth_reject", "charge_error", "error_detail",
+            "widget_failed", "app_backgrounded", "app_foregrounded", "widget_removed",
+            "token_request_started",
+            "wallet_token_received", "order_created", "approval_skipped", "approval_started", "approval_finished",
+            "approval_failed", "capture_started"
+        ])
+    }
+
+    func testAPaymentStartedOrFinishedRecord_GainsNoStepKey() {
+        let stepKeys = Set(Allowlist.recordKeys.suffix(19))
+        let records = [
+            record(.paymentStarted(widget: "Standalone3DSWidget", paymentId: Self.paymentId, charge3dsId: "6741b9c2e4a17f0d3c5b8a9e")),
+            record(.paymentFinished(widget: "Standalone3DSWidget", paymentId: Self.paymentId, outcome: .error,
+                                    errorCode: "WebViewException", durationMs: 5, charge3dsId: "6741b9c2e4a17f0d3c5b8a9e"))
+        ]
+
+        for record in records {
+            XCTAssertTrue(stepKeys.isDisjoint(with: record.attributes.map(\.key)), record.eventName ?? "")
+        }
     }
 
     // MARK: - Helpers

@@ -77,6 +77,8 @@ enum SdkTelemetry {
     /// end's outcome and, for `.failed` and `.failedWithCode`, its code. A second call on the same variable does nothing.
     /// D25: sends the attempt's `charge3dsId`. `flow` is sent only for `.standalone3ds` and an end of `.success` or
     /// `.declined` (mapped by raw value to `TelemetryEvent.ThreeDSFlow`); otherwise dropped.
+    /// § 5.9 (MD-122): a `.captured` end takes its outcome and its charge status from `CapturedCharge`; the status is read
+    /// only for `.payPal`.
     static func finishPayment(_ attempt: inout PaymentAttempt?, _ end: PaymentEnd,
                               flow: Standalone3DSResult.AuthenticationFlow? = nil,
                               telemetry: any Telemetry = TelemetryBinding.current) {
@@ -89,9 +91,12 @@ enum SdkTelemetry {
         }
         let outcome: TelemetryEvent.PaymentOutcome
         var errorCode: String?
+        var chargeStatus: TelemetryEvent.ChargeStatus?
         switch end {
         case .success:
             outcome = .success
+        case let .captured(status):
+            (outcome, chargeStatus) = CapturedCharge.finish(status: finished.widget == .payPal ? status : nil)
         case .declined:
             outcome = .declined
         case .cancelled:
@@ -106,17 +111,22 @@ enum SdkTelemetry {
         let sentFlow = finished.widget == .standalone3ds && (outcome == .success || outcome == .declined)
             ? flow.flatMap { TelemetryEvent.ThreeDSFlow(rawValue: $0.rawValue) } : nil
         telemetry.report(.paymentFinished(widget: finished.widget.rawValue, paymentId: finished.id, outcome: outcome,
-                                          errorCode: errorCode, charge3dsId: finished.charge3dsId, flow: sentFlow))
+                                          errorCode: errorCode, charge3dsId: finished.charge3dsId, flow: sentFlow,
+                                          chargeStatus: chargeStatus))
     }
 
     /// D24: an attempt that fails before its widget loads (an invalid 3DS token): when active and the key is new in
-    /// its memory, a start and an error finish with the error's code.
+    /// its memory, a start and an error finish with the error's code; with `step`, a terminal `widget_failed` step
+    /// between them.
     static func recordFailedPayment(_ widget: SdkWidget, error: any Error, once: (memory: ReportOnce, key: AnyHashable),
-                                    telemetry: any Telemetry = TelemetryBinding.current) {
+                                    step: Bool = false, telemetry: any Telemetry = TelemetryBinding.current) {
         guard telemetry.isActive, once.memory.claim(once.key) else {
             return
         }
         var attempt = startPayment(widget, telemetry: telemetry)
+        if step {
+            stepFailed(startSteps(attempt), error, terminal: true, telemetry: telemetry)
+        }
         finishPayment(&attempt, .failed(error), telemetry: telemetry)
     }
 

@@ -112,9 +112,22 @@ real ID but the 3DS charge ID of the two 3DS widgets (D25).
 - **`paydock.payment.started`** (`TelemetryEvent.paymentStarted`): `paydock.widget` and `paydock.payment.id`, a random
   lowercase UUID new per attempt. Body `paydock.payment.started · <widget>`.
 - **`paydock.payment.finished`** (`TelemetryEvent.paymentFinished`): `paydock.widget`, `paydock.payment.id`,
-  `paydock.payment.outcome` (`PaymentOutcome`: `success`, `declined`, `error` or `cancelled`),
-  `paydock.payment.duration_ms` and, for the `error` outcome only, `paydock.error.code`, the code the merchant
-  receives. Body `paydock.payment.finished · <widget> · <outcome>[ · <paydock.error.code>]`.
+  `paydock.payment.outcome` (`PaymentOutcome`: `success`, `declined`, `error`, `cancelled` or, for `PayPalWidget`
+  only, `unconfirmed`), `paydock.payment.duration_ms` and, for the `error` outcome only, `paydock.error.code`, the
+  code the merchant receives. Body `paydock.payment.finished · <widget> · <outcome>[ · <paydock.error.code>]`.
+
+One PayPal attribute (§ 5.9, MD-122), right after the duration, absent when unknown:
+
+- **`paydock.charge.status`** (string, on `paydock.payment.finished` of `PayPalWidget` only, for the `success` and
+  `unconfirmed` outcomes): the charge status in the capture response, `TelemetryEvent.ChargeStatus` (`complete`,
+  `pending`, `inreview` or `wallet_initialized`). Any other status, or none, sends no key, never the raw text.
+  `Allowlist` accepts only the four values.
+
+The capture call answering 2xx finishes the PayPal attempt by that status (`CapturedCharge` in the SDK, through
+`PaymentEnd.captured(chargeStatus:)`): `complete` and `pending` as `success`, `inreview` and `wallet_initialized` as
+`unconfirmed` (the charge isn't done: not a success and not a failure), any other status as `success` with no
+`paydock.charge.status`. An `unconfirmed` finish carries no `paydock.error.code`, and the merchant receives the same
+success result.
 
 Two 3DS attributes (D25, § 5.9), last in the record, each absent when unknown:
 
@@ -127,7 +140,7 @@ Two 3DS attributes (D25, § 5.9), last in the record, each absent when unknown:
   or `decoupled`), the same value as the delivered `Standalone3DSResult.authenticationFlow`. Never on an `error` or
   `cancelled` finish, and never on `MPGS3DSWidget`. `Allowlist` accepts only the three values.
 
-The body is unchanged: the 3DS attributes never enter it. The SDK seam (`SdkTelemetry.startPayment(_:charge3dsId:)`,
+The body is unchanged: the charge status and the 3DS attributes never enter it. The SDK seam (`SdkTelemetry.startPayment(_:charge3dsId:)`,
 whose charge ID is read only when telemetry is active and only for the two 3DS widgets,
 `SdkTelemetry.notePaymentCharge3dsId(_:on:)` and `SdkTelemetry.finishPayment(_:_:flow:)`) sends neither key for any
 other widget.
@@ -141,12 +154,12 @@ The reducer's rules:
   the app relaunched) is dropped as `paymentNotOpen`, so every finished record has its started record.
 - A finish of an open attempt is never capped: its record is created and counted even at the cap, so a started
   attempt is not counted as abandoned by the cap alone.
-- `paydock.payment.duration_ms` is measured by the reducer on the monotonic clock (`elapsed` at the finish minus at the
-  start, at least 0); any duration a caller passes is replaced.
+- `paydock.payment.duration_ms` is measured by the reducer on the monotonic clock (`elapsed` when the finish was
+  reported minus when the start was, at least 0); any duration a caller passes is replaced.
 
-`Allowlist` accepts the three payment keys and the two 3DS keys, a payment ID only in the UUID shape (the card-number
-check would reject a random UUID with a long all-digit run), an outcome only among the four values and a flow only
-among the three. `DuplicateGate` never merges payment
+`Allowlist` accepts the three payment keys, the charge status key and the two 3DS keys, a payment ID only in the UUID
+shape (the card-number check would reject a random UUID with a long all-digit run), an outcome only among the five
+values, a charge status only among the four and a flow only among the three. `DuplicateGate` never merges payment
 records: each attempt is its own.
 
 ## Network failures

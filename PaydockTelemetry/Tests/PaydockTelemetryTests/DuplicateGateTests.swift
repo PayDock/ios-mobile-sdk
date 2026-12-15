@@ -104,6 +104,19 @@ final class DuplicateGateTests: XCTestCase {
         XCTAssertTrue(merged.allSatisfy { $0.record.value("paydock.occurrences") == nil })
     }
 
+    func testIdenticalSteps_InOneSession_NeverMerge() {
+        let step = TelemetryEvent.paymentStep(widget: "Standalone3DSWidget", paymentId: "2c7d9a05-6e18-4b3f-9d42-8a1f5e0c7b63",
+                                              step: TelemetryEvent.Step(name: .pageLoadStarted, seq: 1, elapsedMs: 0))
+        let records = [built(1, step), built(2, step)]
+
+        let merged = DuplicateGate.merge(records)
+
+        XCTAssertNil(DuplicateGate.signature(records[0]))
+        XCTAssertEqual(merged.map(\.record), records)
+        XCTAssertEqual(merged.map(\.sourceIds), records.map { [$0.id] })
+        XCTAssertTrue(merged.allSatisfy { $0.record.value("paydock.occurrences") == nil })
+    }
+
     func testARecordWithoutASessionId_IsNeverMerged() {
         let records = [1, 2].map { sequence in
             let record = built(sequence, TelemetryFixtures.sdkError())

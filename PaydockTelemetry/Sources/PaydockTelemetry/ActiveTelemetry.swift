@@ -213,14 +213,19 @@ package final class ActiveTelemetry: Telemetry, TelemetryRuntime, @unchecked Sen
     }
 
     package func report(_ event: TelemetryEvent) {
-        dispatcher.post { [self] in dispatch(.reported(event)) }
+        let now = clock.now()
+        let elapsed = monotonic.elapsed()
+        dispatcher.post { [self] in dispatch(.reported(event, now: now, elapsed: elapsed)) }
     }
 
     /// R_03: the site is described and classified here, on the queue, never on the caller's thread.
     package func report(_ event: TelemetryEvent, site: ReportSite) {
+        let now = clock.now()
+        let elapsed = monotonic.elapsed()
         dispatcher.post { [self] in
             dispatch(.reported(ReportSiteResolver.resolve(event, site: site, resolver: ports.resolver,
-                                                          image: image.current, classifier: classifier.current)))
+                                                          image: image.current, classifier: classifier.current),
+                               now: now, elapsed: elapsed))
         }
     }
 
@@ -302,7 +307,7 @@ package final class ActiveTelemetry: Telemetry, TelemetryRuntime, @unchecked Sen
             ports.stateStore.clearCrashMarker()
         }
         for event in result.events {
-            dispatch(.reported(event))
+            dispatch(.reported(event, now: clock.now(), elapsed: monotonic.elapsed()))
         }
     }
 

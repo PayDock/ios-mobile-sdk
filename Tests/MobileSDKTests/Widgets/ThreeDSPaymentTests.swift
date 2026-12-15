@@ -159,6 +159,25 @@ final class ThreeDSPaymentTests: XCTestCase {
         XCTAssertTrue(telemetry.paymentsArePaired)
     }
 
+    func testStandalone_InvalidToken_OverTwoInits_IsOneTerminalWidgetFailedStep_OfTheFailedAttempt() {
+        let token = "invalid-\(UUID().uuidString)"
+
+        _ = Standalone3DSWidget(config: ThreeDSConfig(token: token)) { _ in }
+        _ = Standalone3DSWidget(config: ThreeDSConfig(token: token)) { _ in }
+
+        let records = telemetry.events.filter {
+            if case .sdkError = $0 { return false }
+            return true
+        }
+        XCTAssertEqual(records.count, 3)
+        guard records.count == 3, case let .paymentStep(_, paymentId, step) = records[1] else {
+            return XCTFail("no step between the start and the finish")
+        }
+        XCTAssertEqual(telemetry.paymentIds, [paymentId, paymentId])
+        XCTAssertEqual(step.name, .widgetFailed)
+        XCTAssertEqual(step.fields, TelemetryEvent.StepFields(errorCode: "STANDALONE_3DS_INVALID_TOKEN", terminalIndex: 1))
+    }
+
     func testStandalone_ValidToken_MakeUIViewStartsOneAttempt() throws {
         let token = try Self.token(format: .standalone3ds)
         let window = host(Standalone3DSWidget(config: ThreeDSConfig(token: token)) { _ in })

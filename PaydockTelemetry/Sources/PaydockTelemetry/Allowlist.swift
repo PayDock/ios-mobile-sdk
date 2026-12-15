@@ -42,8 +42,17 @@ package enum Allowlist {
         ("paydock.dropped.reason", .string), ("paydock.dropped.count", .int),
         // Payment (D24)
         ("paydock.payment.id", .string), ("paydock.payment.outcome", .string), ("paydock.payment.duration_ms", .int),
+        ("paydock.charge.status", .string),
         // 3DS (D25)
-        ("paydock.3ds.charge_id", .string), ("paydock.3ds.flow", .string)
+        ("paydock.3ds.charge_id", .string), ("paydock.3ds.flow", .string),
+        // Step (§ 5.10)
+        ("paydock.step.name", .string), ("paydock.step.seq", .int), ("paydock.step.elapsed_ms", .int),
+        ("paydock.step.duration_ms", .int), ("paydock.step.count", .int), ("paydock.step.reason", .string),
+        ("paydock.step.source", .string), ("paydock.step.error_name", .string), ("paydock.step.terminal_index", .int),
+        ("paydock.page.id", .string), ("paydock.client_sdk.version", .string), ("paydock.3ds.status", .string),
+        ("paydock.3ds.error.code", .string), ("paydock.3ds.error.process_code", .string), ("paydock.3ds.error.message", .string),
+        ("paydock.app.in_background", .bool), ("paydock.webview.did_crash", .bool),
+        ("paydock.paypal.error.code", .int), ("paydock.paypal.error.domain", .string)
     ]
 
     // MARK: - Patterns
@@ -59,6 +68,12 @@ package enum Allowlist {
     private static let jwt = makeRegex(#"eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\."#)
     private static let authorization = makeRegex(#"(bearer|basic)\s+[A-Za-z0-9+/=._-]{8,}"#, options: .caseInsensitive)
     private static let longRun = makeRegex(#"[A-Za-z0-9+/=]{40,}"#)
+    private static let stepTextShape = makeRegex(#"^[A-Za-z0-9_.-]{1,64}\z"#)
+    private static let clientSdkVersionShape = makeRegex(#"^[0-9A-Za-z.+-]{1,32}\z"#)
+    private static let stepReasons: Set<String> = [
+        "load", "timeout", "unknown", "sdk_error", "missing_ids", "unknown_result", "no_data"
+    ]
+    private static let stepSources: Set<String> = ["poll", "callback", "unknown"]
 
     // MARK: - Filter and checks
 
@@ -145,6 +160,8 @@ package enum Allowlist {
             return matches(uuidShape, text)
         case "paydock.payment.outcome":
             return TelemetryEvent.PaymentOutcome(rawValue: text) != nil
+        case "paydock.charge.status":
+            return TelemetryEvent.ChargeStatus(rawValue: text) != nil
         case "paydock.3ds.flow":
             return TelemetryEvent.ThreeDSFlow(rawValue: text) != nil
         case "log.record.uid":
@@ -158,6 +175,19 @@ package enum Allowlist {
             return matches(groupKeyShape, text)
         case "exception.stacktrace":
             return !isSensitive(text, checkingLongSecrets: false)
+        case "paydock.step.name":
+            return TelemetryEvent.StepName(rawValue: text) != nil
+        case "paydock.page.id":
+            return matches(uuidShape, text)
+        case "paydock.step.reason":
+            return stepReasons.contains(text)
+        case "paydock.step.source":
+            return stepSources.contains(text)
+        case "paydock.3ds.status", "paydock.step.error_name", "paydock.3ds.error.code", "paydock.3ds.error.process_code",
+             "paydock.paypal.error.domain":
+            return matches(stepTextShape, text) && !isSensitive(text)
+        case "paydock.client_sdk.version":
+            return matches(clientSdkVersionShape, text) && !isSensitive(text)
         default:
             return !isSensitive(text)
         }

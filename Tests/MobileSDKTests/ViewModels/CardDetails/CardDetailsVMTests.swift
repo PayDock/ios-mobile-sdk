@@ -1320,5 +1320,90 @@ class CardDetailsVMTests: XCTestCase {
         XCTAssertNil(viewModel.payment)
         XCTAssertEqual(telemetry.reports, [])
     }
+
+    func testSteps_Tokenisation_GivesTokenRequestStartedOnly_AndThePaymentsAsBefore() async {
+        telemetry.bindAsCurrent()
+        mockService.tokenResult = "tok_steps"
+
+        let result = await tokeniseAndWait(service: mockService)
+
+        guard case .success? = result else { return XCTFail("Expected success") }
+        XCTAssertEqual(telemetry.steps, [.init(name: .tokenRequestStarted, seq: 1, fields: .init())])
+        XCTAssertEqual(telemetry.payments, [.started(.cardDetails), .finished(.cardDetails, .success, nil)])
+    }
+
+    func testSteps_ApiError_GivesWidgetFailed_WithItsCodeStatusAndApiCode_AndNoCardValueOrMessageText() async {
+        telemetry.bindAsCurrent()
+        mockService.shouldReturnError = true
+        mockService.errorToReturn = ErrorRes(status: 400, error: .init(message: "Card declined zzyzx", code: "E123", details: nil),
+                                             resource: nil, errorSummary: nil)
+
+        let result = await tokeniseAndWait(service: mockService)
+
+        guard case .failure(.errorTokenisingCard)? = result else { return XCTFail("Expected errorTokenisingCard") }
+        XCTAssertEqual(telemetry.steps, [
+            .init(name: .tokenRequestStarted, seq: 1, fields: .init()),
+            .init(name: .widgetFailed, seq: 2, fields: .init(errorCode: "CARD_TOKENISE_ERROR", apiStatus: 400, apiErrorCode: "E123"))
+        ])
+        XCTAssertEqual(telemetry.payments, [.started(.cardDetails), .finished(.cardDetails, .error, "CARD_TOKENISE_ERROR")])
+        let reported = String(describing: telemetry.events)
+        let cardNumber = viewModel.cardDetailsFormManager.cardNumberText
+        XCTAssertFalse(cardNumber.isEmpty)
+        for value in [cardNumber, cardNumber.replacingOccurrences(of: " ", with: ""), "zzyzx"] {
+            XCTAssertFalse(reported.contains(value))
+        }
+    }
+
+    func testSteps_NonApiError_GivesWidgetFailed_WithTheFinishCode_AndNoApiKeys() async {
+        telemetry.bindAsCurrent()
+        let cases: [(ErroringPaymentSourcesServiceMock.FailureType, String)] = [
+            (.connectionError(URLError(.timedOut)), "CARD_NETWORK"), (.genericError, "CARD_UNKNOWN")
+        ]
+
+        for (failure, _) in cases {
+            _ = await tokeniseAndWait(service: ErroringPaymentSourcesServiceMock(failure: failure))
+        }
+
+        XCTAssertEqual(telemetry.steps, cases.flatMap { [
+            .init(name: .tokenRequestStarted, seq: 1, fields: .init()),
+            .init(name: .widgetFailed, seq: 2, fields: .init(errorCode: $0.1))
+        ] })
+        XCTAssertEqual(telemetry.payments, cases.flatMap { [.started(.cardDetails), .finished(.cardDetails, .error, $0.1)] })
+    }
+
+    func testSteps_UnreadableExpiry_GivesWidgetFailed_AndNoTokenRequestStarted() async {
+        telemetry.bindAsCurrent()
+        viewModel = makeVM(service: mockService, config: makeConfig())
+        populateValidFormFields()
+        viewModel.cardDetailsFormManager.expiryDateText = ""
+
+        viewModel.tokeniseCardDetails()
+        await telemetry.waitForReports(count: 4)
+
+        XCTAssertEqual(telemetry.steps, [.init(name: .widgetFailed, seq: 1, fields: .init(errorCode: "CARD_EXPIRY_UNREADABLE"))])
+        XCTAssertNil(completionResult)
+    }
+
+    func testSteps_BackgroundAndForeground_GiveTheTimeAwayDuringAnOpenAttempt_AndNothingOtherwise() throws {
+        telemetry.bindAsCurrent()
+        viewModel = makeVM(service: mockService, config: makeConfig())
+        var uptime: Int64 = 1_000
+
+        viewModel.appDidEnterBackground()
+        viewModel.appWillEnterForeground()
+        viewModel.payment = SdkTelemetry.startPayment(.cardDetails)
+        viewModel.steps = StepTrail(try XCTUnwrap(viewModel.payment), uptime: { uptime })
+        viewModel.appDidEnterBackground()
+        uptime += 2_500
+        viewModel.appWillEnterForeground()
+        SdkTelemetry.finishPayment(&viewModel.payment, .success)
+        viewModel.appDidEnterBackground()
+        viewModel.appWillEnterForeground()
+
+        XCTAssertEqual(telemetry.steps, [
+            .init(name: .appBackgrounded, seq: 1, fields: .init()),
+            .init(name: .appForegrounded, seq: 2, fields: .init(durationMs: 2_500))
+        ])
+    }
 }
 // swiftlint:enable all

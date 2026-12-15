@@ -213,15 +213,34 @@ final class AllowlistTests: XCTestCase {
 
     // MARK: - Payments (D24)
 
-    func testThePaymentKeys_EndTheRecordKeys_WithTheirKinds() {
-        XCTAssertEqual(Array(Allowlist.recordKeys.suffix(7)), [
+    func testThePaymentKeys_ComeRightBeforeTheStepKeys_WithTheirKinds() {
+        XCTAssertEqual(Array(Allowlist.recordKeys.dropLast(19).suffix(8)), [
             "paydock.dropped.reason", "paydock.dropped.count",
-            "paydock.payment.id", "paydock.payment.outcome", "paydock.payment.duration_ms",
+            "paydock.payment.id", "paydock.payment.outcome", "paydock.payment.duration_ms", "paydock.charge.status",
             "paydock.3ds.charge_id", "paydock.3ds.flow"
         ])
         XCTAssertEqual(Allowlist.recordKinds["paydock.payment.id"], .string)
         XCTAssertEqual(Allowlist.recordKinds["paydock.payment.outcome"], .string)
         XCTAssertEqual(Allowlist.recordKinds["paydock.payment.duration_ms"], .int)
+    }
+
+    func testTheStepKeys_EndTheRecordKeys_InSpecOrder_WithTheirKinds() {
+        let expected: [(key: String, kind: Allowlist.ValueKind)] = [
+            ("paydock.step.name", .string), ("paydock.step.seq", .int), ("paydock.step.elapsed_ms", .int),
+            ("paydock.step.duration_ms", .int), ("paydock.step.count", .int), ("paydock.step.reason", .string),
+            ("paydock.step.source", .string), ("paydock.step.error_name", .string), ("paydock.step.terminal_index", .int),
+            ("paydock.page.id", .string), ("paydock.client_sdk.version", .string), ("paydock.3ds.status", .string),
+            ("paydock.3ds.error.code", .string), ("paydock.3ds.error.process_code", .string), ("paydock.3ds.error.message", .string),
+            ("paydock.app.in_background", .bool), ("paydock.webview.did_crash", .bool),
+            ("paydock.paypal.error.code", .int), ("paydock.paypal.error.domain", .string)
+        ]
+
+        XCTAssertEqual(expected.count, 19)
+        XCTAssertEqual(Array(Allowlist.recordKeys.suffix(19)), expected.map(\.key))
+        XCTAssertEqual(Allowlist.recordKeys.count, 55)
+        for (key, kind) in expected {
+            XCTAssertEqual(Allowlist.recordKinds[key], kind, key)
+        }
     }
 
     func testAPaymentRecord_IsSendable_AndKeptWhole() {
@@ -272,7 +291,121 @@ final class AllowlistTests: XCTestCase {
         XCTAssertEqual(Allowlist.violations(resource: sampleResource(), records: [record]), [])
     }
 
+    func testAFullValidStep_IsSendable_AndKeptWhole() {
+        let record = step()
+
+        XCTAssertEqual(record.attributes.count, 30)
+        XCTAssertEqual(Allowlist.violations(resource: sampleResource(), records: [record]), [])
+        XCTAssertEqual(Allowlist.filter(record), record)
+    }
+
+    func testEveryStepName_Passes_AndAnUnknownOneIsDropped() {
+        for name in TelemetryEvent.StepName.allCases {
+            let record = step().with("paydock.step.name", .string(name.rawValue))
+            XCTAssertEqual(Allowlist.filter(record).attributes, record.attributes, name.rawValue)
+        }
+        for name in ["resource_load_failed", "WIDGET_FAILED", "widget failed", ""] {
+            assertDropped("paydock.step.name", name)
+        }
+    }
+
+    func testAPageId_PassesByTheUUIDShapeAlone() {
+        let digitsOnly = allDigitUUID(Samples.cardNumber + String(repeating: "7", count: 16))
+        XCTAssertTrue(Allowlist.isSensitive(digitsOnly), "the card check alone would reject it")
+        let record = step().with("paydock.page.id", .string(digitsOnly))
+
+        XCTAssertEqual(Allowlist.filter(record), record)
+        XCTAssertEqual(Allowlist.violations(resource: sampleResource(), records: [record]), [])
+        for pageId in ["not-a-page", "b4d7e2a9-6c13-4f85-9a0e", "b4d7e2a96c134f859a0e2d8c5f7b1a36", ""] {
+            assertDropped("paydock.page.id", pageId)
+        }
+    }
+
+    func testAReasonOrSource_OutsideItsList_IsDropped() {
+        for reason in ["load", "timeout", "unknown", "sdk_error", "missing_ids", "unknown_result", "no_data"] {
+            let record = step().with("paydock.step.reason", .string(reason))
+            XCTAssertEqual(Allowlist.filter(record), record, reason)
+        }
+        for source in ["poll", "callback", "unknown"] {
+            let record = step().with("paydock.step.source", .string(source))
+            XCTAssertEqual(Allowlist.filter(record), record, source)
+        }
+        for value in ["cancelled", "LOAD", "poll ", ""] {
+            assertDropped("paydock.step.reason", value)
+            assertDropped("paydock.step.source", value)
+        }
+        assertDropped("paydock.step.reason", "poll")
+        assertDropped("paydock.step.source", "load")
+    }
+
+    func testAStepText_PassesOnlyAsLettersDigitsUnderscoreDotDash_UpTo64() {
+        let keys = ["paydock.3ds.status", "paydock.step.error_name", "paydock.3ds.error.code",
+                    "paydock.3ds.error.process_code", "paydock.paypal.error.domain"]
+        for key in keys {
+            for value in ["pending", "E_3DS-01", "1.127.2", String(repeating: "a", count: 64)] {
+                let record = step().with(key, .string(value))
+                XCTAssertEqual(Allowlist.filter(record), record, "\(key) \(value.count)")
+            }
+            for value in ["not authenticated", String(repeating: "a", count: 65), "", "a+b", "a/b", "pending\n", Samples.cardNumber] {
+                assertDropped(key, value)
+            }
+        }
+    }
+
+    func testAStepErrorMessage_KeepsFreeText_AndIsDroppedWhenSensitive() {
+        let key = "paydock.3ds.error.message"
+        for value in ["Authentication failed: not authenticated.", String(repeating: "a ", count: 100)] {
+            let record = step().with(key, .string(value))
+            XCTAssertEqual(Allowlist.filter(record), record, "\(value.count)")
+            XCTAssertEqual(Allowlist.violations(resource: sampleResource(), records: [record]), [], "\(value.count)")
+        }
+        let sensitive = [Samples.cardNumber, "card \(Samples.groupedCardNumber) declined", "ask \(Samples.email)", Samples.jwt,
+                         Samples.bearer, Samples.longSecret]
+        for value in sensitive {
+            assertDropped(key, value)
+        }
+    }
+
+    func testAClientSdkVersion_AllowsPlus_UpTo32() {
+        let key = "paydock.client_sdk.version"
+        for value in ["1.127.2", "1.127.2+abc", "1.127.2-beta.1", String(repeating: "1", count: 12) + String(repeating: "a", count: 20)] {
+            let record = step().with(key, .string(value))
+            XCTAssertEqual(Allowlist.filter(record), record, "\(value.count)")
+        }
+        for value in ["1.127.2 abc", String(repeating: "a", count: 33), "", "1_127", "1.127.2\n", Samples.cardNumber] {
+            assertDropped(key, value)
+        }
+    }
+
     // MARK: - Helpers
+
+    private func step() -> TelemetryRecord {
+        let fields = TelemetryEvent.StepFields(
+            errorCode: "WebViewException", serverAddress: "widget.paydock.com", errorType: .timeout, apiStatus: 400,
+            apiErrorCode: "invalid_transaction_details", durationMs: 870, count: 2, reason: "load", source: "poll",
+            errorName: "TypeError", terminalIndex: 1, pageId: "b4d7e2a9-6c13-4f85-9a0e-2d8c5f7b1a36",
+            clientSdkVersion: "1.127.2", status3ds: "pending", errorCode3ds: "E_3DS", processCode3ds: "P_01",
+            errorMessage3ds: "Authentication failed", inBackground: true, payPalErrorCode: 3, payPalErrorDomain: "PayPalClientErrorDomain"
+        )
+        let event = TelemetryEvent.paymentStep(
+            widget: "Standalone3DSWidget", paymentId: "9b2e4f61-7c3a-4d58-a1e9-3f0d6b8c2a17",
+            step: TelemetryEvent.Step(name: .widgetFailed, seq: 4, elapsedMs: 30_012, charge3dsId: "6741b9c2e4a17f0d3c5b8a9e",
+                                      fields: fields)
+        )
+        let pending = PendingRecord(id: "\(Samples.sessionId)-7", sessionId: Samples.sessionId, event: event,
+                                    createdAt: Samples.builtAt)
+        return RecordFactory.create(pending, connection: .wifi)
+    }
+
+    private func assertDropped(_ key: String, _ value: String, file: StaticString = #filePath, line: UInt = #line) {
+        let record = step().with(key, .string(value))
+        let filtered = Allowlist.filter(record)
+
+        XCTAssertFalse(Allowlist.violations(resource: sampleResource(), records: [record]).isEmpty, "\(key) \(value.count)",
+                       file: file, line: line)
+        XCTAssertNil(filtered.value(key), "\(key) \(value.count)", file: file, line: line)
+        XCTAssertEqual(filtered.attributes.count, record.attributes.count - 1, "\(key) \(value.count)", file: file, line: line)
+    }
 
     /// 32 digits grouped 8-4-4-4-12, the UUID shape.
     private func allDigitUUID(_ digits: String) -> String {

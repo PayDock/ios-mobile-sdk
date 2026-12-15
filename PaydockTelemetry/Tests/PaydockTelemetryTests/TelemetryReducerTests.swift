@@ -293,6 +293,34 @@ final class TelemetryReducerTests: XCTestCase {
         XCTAssertEqual(sequence.next(), 402, "a later drop used a sequence number")
     }
 
+    func testAtTheCap_AStepIsDroppedAsRateLimit_LikeAnyRecord() {
+        var state = initial
+        for index in 0..<Limits.hourlyCap {
+            let event = index.isMultiple(of: 2) ? Self.step(index + 1) : TelemetryFixtures.crash()
+            state = reduce(state, .reported(event), elapsed: Int64(index)).state
+        }
+        XCTAssertEqual(state.createdInWindow, 400)
+
+        for (count, event) in [Self.step(401), TelemetryFixtures.crash()].enumerated() {
+            let result = reduce(state, .reported(event), now: Self.start + 1, elapsed: 1_000)
+            let notice = PendingRecord(id: "session-401", sessionId: "session",
+                                       event: .dropped(reason: .rateLimit, count: count + 1), createdAt: Self.start + 1)
+            XCTAssertEqual(result.effects, [.drop(.rateLimit), .persist(notice)])
+            XCTAssertEqual(result.state.createdInWindow, 400)
+            state = result.state
+        }
+    }
+
+    func testAStep_NeedsNoOpenPayment_AndOpensNone() {
+        let event = Self.step(1)
+
+        let result = reduce(initial, .reported(event))
+
+        XCTAssertEqual(result.effects, [.persist(pending(1, event)), Self.scheduleFlush])
+        XCTAssertEqual(result.state.openPayments, [])
+        XCTAssertEqual(result.state.createdInWindow, 1)
+    }
+
     func testTheHourRollsOnElapsedAlone_SoAWallClockJumpChangesNothing() {
         var state = initial
         for _ in 0..<Limits.hourlyCap {
@@ -503,7 +531,16 @@ final class TelemetryReducerTests: XCTestCase {
 
     private func reduce(_ state: TelemetryState, _ intent: TelemetryIntent, now: Int64 = TelemetryReducerTests.start, elapsed: Int64 = 0)
         -> (state: TelemetryState, effects: [TelemetryEffect]) {
-        TelemetryReducer.reduce(state, intent, now: now, elapsed: elapsed, sequence: sequence)
+        TelemetryReducer.reduce(state, Self.timed(intent, now: now, elapsed: elapsed), now: now, elapsed: elapsed,
+                                sequence: sequence)
+    }
+
+    /// A report made without times is reported when it is reduced.
+    private static func timed(_ intent: TelemetryIntent, now: Int64, elapsed: Int64) -> TelemetryIntent {
+        if case let .reported(event, Int64.min, Int64.min) = intent {
+            return .reported(event, now: now, elapsed: elapsed)
+        }
+        return intent
     }
 
     private func run(_ intents: [TelemetryIntent], sequence: RecordSequence)
@@ -512,8 +549,10 @@ final class TelemetryReducerTests: XCTestCase {
         var states: [TelemetryState] = []
         var effects: [[TelemetryEffect]] = []
         for (index, intent) in intents.enumerated() {
-            let result = TelemetryReducer.reduce(state, intent, now: Self.start + Int64(index), elapsed: Int64(index) * 1_000,
-                                                 sequence: sequence)
+            let now = Self.start + Int64(index)
+            let elapsed = Int64(index) * 1_000
+            let result = TelemetryReducer.reduce(state, Self.timed(intent, now: now, elapsed: elapsed), now: now,
+                                                 elapsed: elapsed, sequence: sequence)
             state = result.state
             states.append(state)
             effects.append(result.effects)
@@ -534,12 +573,25 @@ final class TelemetryReducerTests: XCTestCase {
         .paymentFinished(widget: "CardDetailsWidget", paymentId: id, outcome: outcome, errorCode: code, durationMs: durationMs)
     }
 
+    private static func step(_ seq: Int) -> TelemetryEvent {
+        .paymentStep(widget: "CardDetailsWidget", paymentId: "5f0c8d2e-1a47-4b93-8e6d-2c9a7f4b1d05",
+                     step: TelemetryEvent.Step(name: .tokenRequestStarted, seq: seq, elapsedMs: 40))
+    }
+
     private func everyKind() -> [TelemetryEvent] {
         [
             TelemetryFixtures.crash(),
             .uncaughtException(error: TelemetryFixtures.info()),
             TelemetryFixtures.sdkError(),
-            TelemetryFixtures.networkFailure()
+            TelemetryFixtures.networkFailure(),
+            Self.step(1)
         ]
+    }
+}
+
+private extension TelemetryIntent {
+    /// Reported when it is reduced.
+    static func reported(_ event: TelemetryEvent) -> TelemetryIntent {
+        .reported(event, now: .min, elapsed: .min)
     }
 }

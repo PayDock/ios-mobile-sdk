@@ -52,7 +52,7 @@ final class ThreeDSChargeIdScanTests: XCTestCase {
             switch event {
             case let .paymentStarted(_, _, charge3dsId):
                 XCTAssertNil(charge3dsId)
-            case let .paymentFinished(_, _, _, _, _, charge3dsId, flow):
+            case let .paymentFinished(_, _, _, _, _, charge3dsId, flow, _):
                 XCTAssertNil(charge3dsId)
                 XCTAssertNil(flow)
             default:
@@ -68,7 +68,7 @@ final class ThreeDSChargeIdScanTests: XCTestCase {
         SdkTelemetry.finishPayment(&withId, .declined, flow: .challenge, telemetry: telemetry)
 
         let finishes = telemetry.events.compactMap { event -> (String?, TelemetryEvent.ThreeDSFlow?)? in
-            guard case let .paymentFinished(_, _, _, _, _, charge3dsId, flow) = event else {
+            guard case let .paymentFinished(_, _, _, _, _, charge3dsId, flow, _) = event else {
                 return nil
             }
             return (charge3dsId, flow)
@@ -86,7 +86,7 @@ final class ThreeDSChargeIdScanTests: XCTestCase {
         }
 
         let flows = telemetry.events.compactMap { event -> TelemetryEvent.ThreeDSFlow?? in
-            guard case let .paymentFinished(_, _, _, _, _, _, flow) = event else {
+            guard case let .paymentFinished(_, _, _, _, _, _, flow, _) = event else {
                 return nil
             }
             return .some(flow)

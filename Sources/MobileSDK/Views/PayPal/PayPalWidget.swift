@@ -56,6 +56,12 @@ public struct PayPalWidget: View {
             }
         }
         .onAppear { SdkTelemetry.reportWidgetOpened(.payPal) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            viewModel.appDidEnterBackground()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            viewModel.appWillEnterForeground()
+        }
     }
 
     private func getProgressViewBackground() -> Color {

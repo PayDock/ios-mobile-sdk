@@ -10,7 +10,7 @@ package struct PendingRecord: Sendable, Equatable {
     package let id: String
     package let sessionId: String
     package let event: TelemetryEvent
-    /// UTC epoch milliseconds, when the reducer created it.
+    /// UTC epoch milliseconds, when the event was reported.
     package let createdAt: Int64
 
     package init(id: String, sessionId: String, event: TelemetryEvent, createdAt: Int64) {

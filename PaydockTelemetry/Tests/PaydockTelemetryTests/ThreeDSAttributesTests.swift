@@ -69,8 +69,9 @@ final class ThreeDSAttributesTests: XCTestCase {
 
     // MARK: - Allowlist
 
-    func testTheThreeDSKeys_EndTheRecordKeys_AsStrings() {
-        XCTAssertEqual(Array(Allowlist.recordKeys.suffix(2)), ["paydock.3ds.charge_id", "paydock.3ds.flow"])
+    func testTheThreeDSKeys_ComeRightBeforeTheStepKeys_AsStrings() {
+        XCTAssertEqual(Array(Allowlist.recordKeys.dropLast(19).suffix(2)), ["paydock.3ds.charge_id", "paydock.3ds.flow"])
+        XCTAssertEqual(Allowlist.recordKeys.dropLast(18).last, "paydock.step.name")
         XCTAssertEqual(Allowlist.recordKinds["paydock.3ds.charge_id"], .string)
         XCTAssertEqual(Allowlist.recordKinds["paydock.3ds.flow"], .string)
     }
@@ -114,13 +115,15 @@ final class ThreeDSAttributesTests: XCTestCase {
         let initial = TelemetryState(enabled: true, sessionId: "session")
         let started = TelemetryReducer.reduce(
             initial,
-            .reported(.paymentStarted(widget: Self.widget, paymentId: Self.paymentId, charge3dsId: Self.charge3dsId)),
+            .reported(.paymentStarted(widget: Self.widget, paymentId: Self.paymentId, charge3dsId: Self.charge3dsId),
+                      now: 1_000, elapsed: 1_000),
             now: 1_000, elapsed: 1_000, sequence: sequence
         )
         let finished = TelemetryReducer.reduce(
             started.state,
             .reported(.paymentFinished(widget: Self.widget, paymentId: Self.paymentId, outcome: .success, durationMs: 5,
-                                       charge3dsId: Self.charge3dsId, flow: .challenge)),
+                                       charge3dsId: Self.charge3dsId, flow: .challenge),
+                      now: 2_000, elapsed: 27_470),
             now: 2_000, elapsed: 27_470, sequence: sequence
         )
 

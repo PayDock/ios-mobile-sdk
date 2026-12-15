@@ -48,6 +48,7 @@ final class ActiveTelemetryTests: XCTestCase {
     private let dispatcher = ImmediateDispatcher()
     private let provider = FakeDeviceContextProvider()
     private let clock = FixedClock(ActiveTelemetryTests.now)
+    private let monotonic = FixedMonotonicClock()
     private let store = RecordingDurableStore()
     private let lifecycle = RecordingAppLifecycle()
     private let connection = RecordingConnectionMonitor()
@@ -120,6 +121,38 @@ final class ActiveTelemetryTests: XCTestCase {
 
         XCTAssertLessThan(elapsed, 1.0)
         XCTAssertFalse(serial.post {}, "the blocked queue accepted more than its capacity")
+    }
+
+    // MARK: - Report times (MD-117)
+
+    func testAStartAndAFinishReported60sApart_RunLate_GiveTheDuration60000_AndTheReportTimes() {
+        let queue = QueueingDispatcher()
+        let telemetry = makeTelemetry(dispatcher: queue)
+
+        telemetry.report(.paymentStarted(widget: "CardDetailsWidget", paymentId: "payment-a"))
+        advance(by: 60_000)
+        telemetry.report(.paymentFinished(widget: "CardDetailsWidget", paymentId: "payment-a", outcome: .success),
+                         site: ReportSite.capture())
+        advance(by: 14_000)
+        XCTAssertEqual(store.saved.count, 0)
+        queue.runQueued()
+
+        XCTAssertEqual(store.saved.map(\.eventName), ["paydock.payment.started", "paydock.payment.finished"])
+        XCTAssertEqual(store.saved.map(\.timeUnixMillis), [Self.now, Self.now + 60_000])
+        XCTAssertEqual(store.saved.last?.value("paydock.payment.duration_ms"), .int(60_000))
+        XCTAssertEqual(store.pruneTimes, [Self.now + 74_000, Self.now + 74_000], "the store is pruned at the queue's time")
+    }
+
+    func testAReportRunLate_OpensTheHourAtTheQueuesTime() {
+        let queue = QueueingDispatcher()
+        let telemetry = makeTelemetry(dispatcher: queue)
+
+        telemetry.report(TelemetryFixtures.crash())
+        advance(by: 14_000)
+        queue.runQueued()
+
+        XCTAssertEqual(store.saved.map(\.timeUnixMillis), [Self.now])
+        XCTAssertEqual(telemetry.currentState().windowStart, 14_000)
     }
 
     // MARK: - Widgets opened (R_09)
@@ -510,7 +543,7 @@ final class ActiveTelemetryTests: XCTestCase {
             endpoint: TelemetryFixtures.endpoint,
             deviceContextProvider: provider,
             clock: clock,
-            monotonic: FixedMonotonicClock(),
+            monotonic: monotonic,
             sessionId: Self.sessionId,
             dispatcher: dispatcher ?? self.dispatcher,
             ports: ActiveTelemetry.Ports(
@@ -523,6 +556,11 @@ final class ActiveTelemetryTests: XCTestCase {
                 requestObservers: requestObservers
             )
         )
+    }
+
+    private func advance(by milliseconds: Int64) {
+        clock.advance(by: milliseconds)
+        monotonic.advance(by: milliseconds)
     }
 
     /// An event of its own exception type, so the duplicate gate never merges it with another.

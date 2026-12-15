@@ -16,6 +16,8 @@ private enum Standalone3DSWebEvent {
     /// Posted by the page itself (not the web SDK) when the Client SDK script fails to load, or loads without
     /// providing the Client SDK global.
     static let clientSdkLoadFailed = ClientSdkPage.loadFailedEvent
+    /// Posted by the page itself (not the web SDK) when its inline script throws.
+    static let pageScriptFailed = "pageScriptFailed"
 }
 
 /// Optional informational fields carried by a final web event.
@@ -24,6 +26,10 @@ private struct Standalone3DSEventDetails {
     let resultDescription: String?
     /// Unnormalised description, forwarded as-is to `onProgress(.decoupled)` (unchanged behaviour).
     let rawDescription: String?
+
+    var parsedStatus: String? {
+        ["success", "pending", "error", "rejected"].first { $0 == status?.lowercased() }
+    }
 }
 
 @MainActor
@@ -76,7 +82,8 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             let failure = Standalone3DSError.invalidToken
             // `init` runs again on every redraw of the parent view: the same token is reported once per process.
             SdkTelemetry.reportSdkError(failure, widget: .standalone3ds, once: (Self.invalidTokenReports, config.token))
-            SdkTelemetry.recordFailedPayment(.standalone3ds, error: failure, once: (Self.invalidTokenPayments, config.token))
+            SdkTelemetry.recordFailedPayment(.standalone3ds, error: failure, once: (Self.invalidTokenPayments, config.token),
+                                             step: true)
             completion(.failure(failure))
             return
         }
@@ -86,12 +93,14 @@ public struct Standalone3DSWidget: UIViewRepresentable {
         SdkTelemetry.reportWidgetOpened(.standalone3ds)
         if hasValidToken {
             context.coordinator.payment = SdkTelemetry.startPayment(.standalone3ds, charge3dsId: context.coordinator.tokenCharge3dsId)
+            context.coordinator.steps = SdkTelemetry.startSteps(context.coordinator.payment)
         }
         let containerView = UIView()
         guard hasValidToken else { return containerView }
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(context.coordinator, name: "PayDockMobileSDK")
+        configuration.userContentController.add(Standalone3DSStepBridge(context.coordinator), name: Standalone3DSStepBridge.handlerName)
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -129,6 +138,10 @@ public struct Standalone3DSWidget: UIViewRepresentable {
         // Loading is in progress from the moment the widget is shown — webView starts loading
         // its HTML shell on the next `updateUIView` pass.
         context.coordinator.notifyLoadingStart()
+        NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.appDidEnterBackground),
+                                               name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.appWillEnterForeground),
+                                               name: UIApplication.willEnterForegroundNotification, object: nil)
 
         return containerView
     }
@@ -143,6 +156,11 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             let html = Standalone3DSWidget.html(config.token)
             webView.loadHTMLString(html, baseURL: URL(string: "https://paydock.com"))
         }
+    }
+
+    public static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
+        guard coordinator.payment != nil else { return }
+        SdkTelemetry.step(coordinator.steps, .widgetRemoved)
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -174,6 +192,8 @@ public struct Standalone3DSWidget: UIViewRepresentable {
         private(set) var hasEnded = false
         /// The open payment attempt (D24), from `makeUIView` until the flow's final outcome or failure.
         var payment: PaymentAttempt?
+        var steps: StepTrail?
+        private var pageLoadCount = 0
         /// Intermediate flow seen per charge 3DS id, until its final event.
         private var authenticationFlows: [String: Standalone3DSResult.AuthenticationFlow] = [:]
 
@@ -215,6 +235,14 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             }
         }
 
+        @objc func appDidEnterBackground() {
+            SdkTelemetry.appBackgrounded(steps, open: payment != nil)
+        }
+
+        @objc func appWillEnterForeground() {
+            SdkTelemetry.appForegrounded(steps, open: payment != nil)
+        }
+
         public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             handleMessage(message.body)
         }
@@ -229,6 +257,7 @@ public struct Standalone3DSWidget: UIViewRepresentable {
                 SdkTelemetry.reportSdkError(failure, widget: .standalone3ds)
                 SdkTelemetry.finishPayment(&payment, .failed(failure))
                 completion(.failure(failure))
+                SdkTelemetry.stepFailed(steps, failure, terminal: true)
                 return
             }
 
@@ -236,6 +265,7 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             if let charge3dsId, !charge3dsId.isEmpty {
                 lastCharge3dsId = charge3dsId
                 SdkTelemetry.notePaymentCharge3dsId(charge3dsId, on: &payment)
+                SdkTelemetry.noteStepCharge3dsId(charge3dsId, on: steps)
             }
             let details = Standalone3DSEventDetails(status: Self.nonEmptyString(data["status"]),
                                                   resultDescription: Self.nonEmptyString(data["description"]),
@@ -246,25 +276,32 @@ public struct Standalone3DSWidget: UIViewRepresentable {
                 let reason = Standalone3DSProgress.ChallengeLoadedReason(rawValue: data["reason"] as? String ?? "") ?? .unknown
                 notifyLoadingFinish()
                 onProgress?(.challengeLoaded(charge3dsId: charge3dsId, reason: reason))
+                SdkTelemetry.step(steps, .challengeLoaded, .init(reason: reason.rawValue))
             case Standalone3DSWebEvent.challengeCompleted:
                 let source = Standalone3DSProgress.ChallengeCompletedSource(rawValue: data["source"] as? String ?? "") ?? .unknown
                 notifyLoadingStart()
                 onProgress?(.challengeCompleted(charge3dsId: charge3dsId, source: source))
+                SdkTelemetry.step(steps, .challengeCompleted, .init(source: source.rawValue))
             case Standalone3DSWebEvent.error:
                 handleEvent(.chargeError, charge3dsId: charge3dsId, details: details)
             case Standalone3DSWebEvent.clientSdkLoadFailed:
-                var userInfo: [String: Any] = [
-                    NSLocalizedDescriptionKey: "Failed to load the payment page. Please try again later."
-                ]
-                userInfo[Standalone3DSError.ContextKey.failingHost] = clientSdkHost
-                endSession(with: NSError(domain: Standalone3DSError.errorDomain,
-                                         code: Standalone3DSError.ErrorCode.clientSdkLoadFailed.rawValue,
-                                         userInfo: userInfo))
+                SdkTelemetry.step(steps, .clientSdkLoadFailed, .init(serverAddress: clientSdkHost))
+                endSession(with: pageLoadError(.clientSdkLoadFailed, host: clientSdkHost))
+            case Standalone3DSWebEvent.pageScriptFailed:
+                endSession(with: pageLoadError(.pageScriptFailed))
             default:
                 // Unknown events (e.g. from a newer web SDK) are ignored so they never fail the flow.
                 guard let event = Standalone3DSResult.EventType(rawValue: eventRaw) else { return }
                 handleEvent(event, charge3dsId: charge3dsId, details: details)
             }
+        }
+
+        private func pageLoadError(_ code: Standalone3DSError.ErrorCode, host: String? = nil) -> NSError {
+            var userInfo: [String: Any] = [
+                NSLocalizedDescriptionKey: "Failed to load the payment page. Please try again later."
+            ]
+            userInfo[Standalone3DSError.ContextKey.failingHost] = host
+            return NSError(domain: Standalone3DSError.errorDomain, code: code.rawValue, userInfo: userInfo)
         }
 
         /// Returns the value as a string, or `nil` when it is missing, not a string or empty.
@@ -283,12 +320,14 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             case .chargeAuthInfo:
                 // Informational (its payload has no charge id) — loading state is unchanged.
                 completion(.success(result(charge3dsId ?? lastCharge3dsId ?? "")))
+                SdkTelemetry.step(steps, .authInfo)
             case .chargeError:
                 notifyLoadingFinish()
                 SdkTelemetry.finishPayment(&payment, .failedWithCode("CHARGE_ERROR"))
                 let id = charge3dsId ?? lastCharge3dsId ?? ""
                 authenticationFlows[id] = nil
                 completion(.success(result(id)))
+                SdkTelemetry.step(steps, .chargeError, terminal: true)
             case .chargeAuthChallenge, .chargeAuthDecoupled, .chargeAuthSuccess, .chargeAuthReject:
                 guard let charge3dsId else {
                     notifyLoadingFinish()
@@ -296,6 +335,7 @@ public struct Standalone3DSWidget: UIViewRepresentable {
                     SdkTelemetry.reportSdkError(failure, widget: .standalone3ds)
                     SdkTelemetry.finishPayment(&payment, .failed(failure))
                     completion(.failure(failure))
+                    SdkTelemetry.stepFailed(steps, failure, terminal: true)
                     return
                 }
                 switch event {
@@ -305,16 +345,20 @@ public struct Standalone3DSWidget: UIViewRepresentable {
                     authenticationFlows[charge3dsId] = .challenge
                     completion(.success(result(charge3dsId)))
                     onProgress?(.challengeStarted(charge3dsId: charge3dsId))
+                    SdkTelemetry.step(steps, .challengeStarted)
                 case .chargeAuthDecoupled:
                     notifyLoadingFinish()
                     authenticationFlows[charge3dsId] = .decoupled
                     completion(.success(result(charge3dsId)))
                     onProgress?(.decoupled(charge3dsId: charge3dsId, description: details.rawDescription))
+                    SdkTelemetry.step(steps, .decoupledStarted)
                 default:
                     notifyLoadingFinish()
                     let flow = authenticationFlows.removeValue(forKey: charge3dsId) ?? .frictionless
                     SdkTelemetry.finishPayment(&payment, event == .chargeAuthSuccess ? .success : .declined, flow: flow)
                     completion(.success(result(charge3dsId, flow)))
+                    SdkTelemetry.step(steps, event == .chargeAuthSuccess ? .authSuccess : .authReject, terminal: true,
+                                      .init(status3ds: details.parsedStatus))
                 }
             }
         }
@@ -322,6 +366,7 @@ public struct Standalone3DSWidget: UIViewRepresentable {
         public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             isLoaded = true
             ClientSdkVersionReader.read(webView)
+            SdkTelemetry.step(steps, .pageFinished)
         }
 
         /**
@@ -336,6 +381,7 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             SdkTelemetry.reportSdkError(failure, widget: .standalone3ds)
             SdkTelemetry.finishPayment(&payment, .failed(failure))
             completion(.failure(failure))
+            SdkTelemetry.stepFailed(steps, failure, terminal: true)
         }
 
         /**
@@ -358,6 +404,7 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             SdkTelemetry.reportSdkError(failure, widget: .standalone3ds)
             SdkTelemetry.finishPayment(&payment, .failed(failure))
             completion(.failure(failure))
+            SdkTelemetry.stepFailed(steps, failure, terminal: true)
         }
 
         /// Adds the session context (charge 3DS id, background state) to a WebView failure, keeping its domain, code
@@ -379,6 +426,8 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             DispatchQueue.main.async {
                 UIAccessibility.post(notification: .announcement, argument: "3DS Check Loading")
             }
+            pageLoadCount += 1
+            SdkTelemetry.step(steps, .pageLoadStarted, .init(count: pageLoadCount))
         }
 
         /**
@@ -395,6 +444,7 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             SdkTelemetry.reportSdkError(failure, widget: .standalone3ds)
             SdkTelemetry.finishPayment(&payment, .failed(failure))
             completion(.failure(failure))
+            SdkTelemetry.stepFailed(steps, failure, terminal: true)
         }
 
         public func webView(_ webView: WKWebView,
@@ -419,6 +469,7 @@ public struct Standalone3DSWidget: UIViewRepresentable {
         let clientSdkEnvironment = Constants.clientSdkEnvironment
         let clientSdkType = Constants.clientSdkType
         let inlineScript = """
+                    try {
                     var meta = document.createElement("meta");
                     meta.name = "viewport";
                     meta.content = "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no";
@@ -467,6 +518,17 @@ public struct Standalone3DSWidget: UIViewRepresentable {
                     watchEvent("error");
 
                     canvas3ds.load();
+                    } catch (e) {
+                        try {
+                            if (!paydockStepLoadFailed) {
+                                paydockStepLoadFailed = true;
+                                paydockPostStep("load_failed", e && typeof e.name === "string" ? { errorName: e.name } : {});
+                            }
+                        } catch (ignored) {}
+                        try {
+                            window.webkit.messageHandlers.PayDockMobileSDK.postMessage({ event: "pageScriptFailed" });
+                        } catch (ignored) {}
+                    }
         """
         return """
         <!DOCTYPE html>
@@ -505,7 +567,9 @@ public struct Standalone3DSWidget: UIViewRepresentable {
             </head>
             <body>
                 <div id="widget"></div>
+                \(Standalone3DSStepBridge.pageStartScript)
                 \(ClientSdkPage.scripts(clientSdkUrl: clientSdkUrl, inlineScript: inlineScript))
+                \(Standalone3DSStepBridge.clientSdkScript)
             </body>
         </html>
         """

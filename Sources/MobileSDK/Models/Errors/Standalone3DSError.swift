@@ -50,6 +50,8 @@ public extension Standalone3DSError {
     enum ErrorCode: Int {
         /// The Client SDK script the 3DS page runs on failed to load (network error or HTTP error response).
         case clientSdkLoadFailed = 1
+        /// The 3DS page's own script threw before the 3DS flow could start.
+        case pageScriptFailed = 2
     }
 
     /// `userInfo` keys the widget adds to the `NSError` carried by ``webViewFailed(error:)``.

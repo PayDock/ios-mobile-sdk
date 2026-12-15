@@ -77,6 +77,15 @@ final class RecordBodyTests: XCTestCase {
                              "paydock.payment.outcome": "success"]), "paydock.payment.finished · PayPalWidget · success")
     }
 
+    func testPaymentStep_TheWidgetThenTheStepName() {
+        XCTAssertEqual(body(["event.name": "paydock.payment.step", "paydock.widget": "Standalone3DSWidget",
+                             "paydock.payment.id": "e7a3c915-4d2b-4f80-b6c1-0a9d5e72f348",
+                             "paydock.step.name": "challenge_started"]),
+                       "paydock.payment.step · Standalone3DSWidget · challenge_started")
+        XCTAssertEqual(body(["event.name": "paydock.payment.step", "paydock.widget": "Standalone3DSWidget"]),
+                       "paydock.payment.step · Standalone3DSWidget")
+    }
+
     func testDropped_ReasonThenCount() {
         let attributes = [
             TelemetryAttribute(key: "event.name", value: .string("paydock.telemetry.dropped")),

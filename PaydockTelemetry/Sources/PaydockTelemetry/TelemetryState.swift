@@ -34,7 +34,7 @@ package struct TelemetryState: Sendable, Equatable {
     /// A payment attempt whose started record was stored (D24).
     package struct OpenPayment: Sendable, Equatable {
         package let id: String
-        /// Monotonic milliseconds when its started record was created.
+        /// Monotonic milliseconds when its start was reported.
         package let startedAt: Int64
 
         package init(id: String, startedAt: Int64) {

@@ -301,6 +301,41 @@ final class SdkTelemetryTests: XCTestCase {
         XCTAssertEqual(telemetry.payments, [.started(.mpgs3ds), .finished(.mpgs3ds, .error, "MPGS_3DS_INVALID_TOKEN")])
     }
 
+    func testRecordFailedPayment_WithStep_ReportsOneTerminalWidgetFailed_BetweenTheStartAndTheFinish_OncePerKey() throws {
+        let memory = ReportOnce()
+
+        SdkTelemetry.recordFailedPayment(.standalone3ds, error: Standalone3DSError.invalidToken, once: (memory, "a"),
+                                         step: true, telemetry: telemetry)
+        SdkTelemetry.recordFailedPayment(.standalone3ds, error: Standalone3DSError.invalidToken, once: (memory, "a"),
+                                         step: true, telemetry: telemetry)
+
+        let paymentId = try XCTUnwrap(telemetry.paymentIds.first)
+        XCTAssertEqual(telemetry.events.count, 3)
+        XCTAssertEqual(telemetry.events.first, .paymentStarted(widget: "Standalone3DSWidget", paymentId: paymentId, charge3dsId: nil))
+        guard case let .paymentStep(widget, stepPaymentId, step) = telemetry.events[1] else {
+            return XCTFail("the second record is not a step")
+        }
+        XCTAssertEqual(widget, "Standalone3DSWidget")
+        XCTAssertEqual(stepPaymentId, paymentId)
+        XCTAssertEqual(step.name, .widgetFailed)
+        XCTAssertEqual(step.seq, 1)
+        XCTAssertNil(step.charge3dsId)
+        XCTAssertEqual(step.fields, TelemetryEvent.StepFields(errorCode: "STANDALONE_3DS_INVALID_TOKEN", terminalIndex: 1))
+        XCTAssertEqual(telemetry.payments, [
+            .started(.standalone3ds), .finished(.standalone3ds, .error, "STANDALONE_3DS_INVALID_TOKEN")
+        ])
+        XCTAssertTrue(telemetry.paymentsArePaired)
+        XCTAssertTrue(telemetry.reports.allSatisfy { $0.site == nil })
+    }
+
+    func testRecordFailedPayment_WithoutStep_ReportsNoStep() {
+        SdkTelemetry.recordFailedPayment(.mpgs3ds, error: MPGS3dsError.invalidToken, once: (ReportOnce(), "key"),
+                                         telemetry: telemetry)
+
+        XCTAssertEqual(telemetry.steps, [])
+        XCTAssertEqual(telemetry.events.count, 2)
+    }
+
     // MARK: - The bound facade
 
     func testTheCalls_DefaultToTheBoundFacade() {

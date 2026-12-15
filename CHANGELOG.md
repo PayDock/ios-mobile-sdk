@@ -2,8 +2,17 @@
 
 ## [Unreleased]
 
+### Changed
+- Telemetry (MD-122): a `PayPalWidget` payment record now reads the charge status of the capture response. The
+  `paydock.payment.finished` record carries it as `paydock.charge.status` when it is `complete`, `pending`, `inreview`
+  or `wallet_initialized` (any other status sends no value), and its outcome is the new `unconfirmed` for `inreview`
+  and `wallet_initialized` instead of `success`. No API change: the result `PayPalWidget` delivers is unchanged.
+
 ### Fixed
 - `GiftCardWidget` accepts gift card numbers of 13 to 25 digits. Before, 13-digit numbers were rejected.
+- `Standalone3DSWidget` no longer loads forever when the 3DS page's script throws (e.g. a token whose content the
+  Client SDK can't read). The flow ends with `webViewFailed` in `Standalone3DSError.errorDomain` (`pageScriptFailed`,
+  code 2).
 
 ### Removed
 - **Breaking:** the Coles Pay widget and its public types: `ColesPayWidget`, `ColesPayConfig`,
